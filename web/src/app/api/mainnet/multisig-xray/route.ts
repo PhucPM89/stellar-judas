@@ -55,6 +55,31 @@ function computeMinBribeCoalition(weights: number[], threshold: number): number 
   return 0; // locked / unattainable
 }
 
+const multisigHorizonCache = new Map<string, { acct: Record<string, unknown>; ts: number }>();
+
+async function fetchHorizonAccount(rawAddr: string): Promise<Record<string, unknown>> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`https://horizon.stellar.org/accounts/${rawAddr}`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(7000),
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Horizon Mainnet returned HTTP ${res.status}`);
+      const acct = (await res.json()) as Record<string, unknown>;
+      multisigHorizonCache.set(rawAddr, { acct, ts: Date.now() });
+      return acct;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  const hit = multisigHorizonCache.get(rawAddr);
+  if (hit) return hit.acct;
+  throw lastErr instanceof Error ? lastErr : new Error("Horizon Mainnet unreachable");
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const rawAddr = (searchParams.get("address") || MULTISIG_PRESETS[0].address).trim().toUpperCase();
@@ -66,18 +91,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const res = await fetch(`https://horizon.stellar.org/accounts/${rawAddr}`, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 30 },
-    });
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: `Horizon Mainnet returned HTTP ${res.status}`, presets: MULTISIG_PRESETS },
-        { status: 502 }
-      );
-    }
-
-    const acct = await res.json();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const acct = (await fetchHorizonAccount(rawAddr)) as any;
     const nativeBal = acct.balances?.find((b: { asset_type: string }) => b.asset_type === "native");
     const xlmBalance = Number(nativeBal?.balance || 0);
     const signers = (acct.signers || [])
