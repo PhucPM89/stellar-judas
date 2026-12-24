@@ -12,7 +12,7 @@
 | Artifact | Live Link |
 |---|---|
 | **Live Web App (Betrayal Arena + Mainnet Multisig X-Ray)** | https://stellar-judas.vercel.app |
-| **1080p Demo Video (Unlisted YouTube)** | https://youtu.be/Kap5AVkH5zY |
+| **1080p Demo Video (Unlisted YouTube)** | https://youtu.be/RjVtZexRVtY |
 | **DoraHacks BUIDL (`Stellar Hacks: Full Orbit`)** | https://dorahacks.io/build/56320 |
 | **JudasVault Contract (`23,049 B` · 13 fns · Protocol 25 BN254)** | [`CCIIMSQKGQJA4HWRGYIFZYMRNK7YM3BUA4YHY44DDN2MSOWB7MDF4ZWE`](https://stellar.expert/explorer/testnet/contract/CCIIMSQKGQJA4HWRGYIFZYMRNK7YM3BUA4YHY44DDN2MSOWB7MDF4ZWE) |
 | **Genesis Proof A — Bribe Cartel Betrayal (20 XLM Slashed · 30 XLM Frozen)** | [`b239b1374608...151aa36`](https://stellar.expert/explorer/testnet/tx/b239b13746088122c6749792511e16e23108b473d620e982720401b1a151aa36) |
