@@ -163,19 +163,77 @@ export async function POST(req: NextRequest) {
       const b = res.retval;
       const slashedXlm = Number(b?.total_slashed_stroops || 0) / 1e7;
       const rewardXlm = Number(b?.whistleblower_reward || 0) / 1e7;
+      const cHex = Buffer.from(commitment).toString("hex");
       return NextResponse.json({
         ok: true,
         action: "betray",
         committeeId,
         bountyId: Number(b?.id || 0),
         secretHex: secretBuf.toString("hex"),
-        commitmentHex: Buffer.from(commitment).toString("hex"),
+        commitmentHex: cHex,
+        bn254X: cHex.slice(0, 64),
+        bn254Y: cHex.slice(64, 128),
         slashedXlm,
         rewardXlm,
         txHash: res.txHash,
         ledger: res.ledger,
         explorerUrl: res.explorerUrl,
         summary: `CARTEL BETRAYED on #${committeeId}! Treasury FROZEN, ${slashedXlm.toFixed(2)} XLM slashed, ${rewardXlm.toFixed(2)} XLM locked in BN254 G1 Stealth Commitment (Bounty #${Number(b?.id || 0)}).`,
+      });
+    }
+
+    if (action === "equivocate") {
+      const committeeId = Number(body.committeeId || 0);
+      const signerIndex = Math.min(2, Math.max(0, Number(body.signerIndex ?? 2)));
+      if (!committeeId) {
+        return NextResponse.json({ error: "committeeId required" }, { status: 400 });
+      }
+      const epoch = BigInt(Math.floor(Date.now() / 1000));
+      const hashA = crypto.createHash("sha256").update(`ORACLE_PRICE_0.25:${epoch}`).digest();
+      const hashB = crypto.createHash("sha256").update(`ORACLE_PRICE_9.99_MANIPULATED:${epoch}`).digest();
+      const voteA = await simRead(cid, "preview_epoch_vote", [u64(committeeId), u64(epoch), bytes(hashA)], funder.publicKey());
+      const voteB = await simRead(cid, "preview_epoch_vote", [u64(committeeId), u64(epoch), bytes(hashB)], funder.publicKey());
+      const secretBuf = crypto.randomBytes(32);
+      const commitment = await simRead(
+        cid,
+        "compute_stealth_commitment",
+        [bytes(secretBuf), addr(anonClaimer.publicKey())],
+        funder.publicKey()
+      );
+      const res = await invokeTx(
+        cid,
+        "betray_equivocation",
+        [
+          u64(committeeId),
+          u64(epoch),
+          u32(signerIndex),
+          bytes(hashA),
+          bytes(signers[signerIndex].sign(Buffer.from(voteA))),
+          bytes(hashB),
+          bytes(signers[signerIndex].sign(Buffer.from(voteB))),
+          bytes(commitment),
+        ],
+        funder
+      );
+      const b = res.retval;
+      const slashedXlm = Number(b?.total_slashed_stroops || 0) / 1e7;
+      const rewardXlm = Number(b?.whistleblower_reward || 0) / 1e7;
+      const cHex = Buffer.from(commitment).toString("hex");
+      return NextResponse.json({
+        ok: true,
+        action: "equivocate",
+        committeeId,
+        bountyId: Number(b?.id || 0),
+        secretHex: secretBuf.toString("hex"),
+        commitmentHex: cHex,
+        bn254X: cHex.slice(0, 64),
+        bn254Y: cHex.slice(64, 128),
+        slashedXlm,
+        rewardXlm,
+        txHash: res.txHash,
+        ledger: res.ledger,
+        explorerUrl: res.explorerUrl,
+        summary: `DOUBLE-SIGN EQUIVOCATION SLASHED on #${committeeId} (Signer #${signerIndex})! Treasury FROZEN, ${slashedXlm.toFixed(2)} XLM slashed, ${rewardXlm.toFixed(2)} XLM locked in BN254 Stealth Commitment (Bounty #${Number(b?.id || 0)}).`,
       });
     }
 
