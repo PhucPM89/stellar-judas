@@ -38,6 +38,15 @@ Every M-of-N multisig, cross-chain bridge, and price oracle dies silently to cov
 
 ---
 
+## Security & Cryptographic FAQ
+
+- **Why would a briber sign `JUDAS:BRIBE_CONSPIRACY:v1` in Mode 1?**
+  Mode 1 models off-chain conditional bribe commitments (where a briber demands cryptographic proof of participation before releasing off-chain payouts). Even more strongly, **Mode 2 (`betray_equivocation` — Oracle Double-Sign)** requires **zero special bribe domain**: any two conflicting Ed25519 signatures over the exact same production `EPOCH_VOTE` domain (`hash_a != hash_b`) atomically slash 100% of the signer's bond and lock 80% into an unlinkable BN254 G1 Pedersen Stealth Commitment.
+- **Can a mempool frontrunner steal the anonymous bounty during `claim_anonymous_bounty`?**
+  No. Because `C = secret * G + SHA-256(fresh_recipient) * H` binds the exact `fresh_recipient` address inside the BN254 G1 Pedersen commitment using NUMS generator `H`, substituting any attacker address fails native `bn254.g1_msm()` verification (`JudasError::InvalidStealthOpening #19`).
+
+---
+
 ## Verification & Quick Reproduction
 
 ```bash
