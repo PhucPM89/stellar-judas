@@ -1,0 +1,132 @@
+import { NextResponse } from "next/server";
+import {
+  Address,
+  Contract,
+  Networks,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+} from "@stellar/stellar-sdk";
+import { DEPLOYMENT } from "@/lib/deployment";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const server = new rpc.Server(DEPLOYMENT.rpcUrl);
+
+async function simRead(
+  contractId: string,
+  method: string,
+  args: ReturnType<typeof nativeToScVal>[],
+  sourceAcc: Awaited<ReturnType<typeof server.getAccount>>
+) {
+  const tx = new TransactionBuilder(sourceAcc, {
+    fee: "10000",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(new Contract(contractId).call(method, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) {
+    throw new Error(`${method} failed: ${"error" in sim ? sim.error : "unknown"}`);
+  }
+  return scValToNative(sim.result.retval);
+}
+
+export async function GET() {
+  try {
+    const cid = DEPLOYMENT.contract.contractId;
+    const sourceAcc = await server.getAccount(DEPLOYMENT.guardianAddress);
+
+    const [stats, sol] = await Promise.all([
+      simRead(cid, "get_stats", [], sourceAcc),
+      simRead(cid, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
+    ]);
+
+    const cCount = Number(stats.committee_count || 0);
+    const bCount = Number(stats.betrayal_count || 0);
+
+    const cIds = new Set<number>();
+    for (let i = 1; i <= Math.min(3, cCount); i++) cIds.add(i);
+    for (let i = Math.max(1, cCount - 5); i <= cCount; i++) cIds.add(i);
+
+    const committees = await Promise.all(
+      Array.from(cIds)
+        .sort((a, b) => a - b)
+        .map(async (id) => {
+          const c = await simRead(cid, "get_committee", [nativeToScVal(BigInt(id), { type: "u64" })], sourceAcc);
+          return {
+            id: Number(c.id),
+            label: String(c.label),
+            status: Number(c.status) === 0 ? "Active" : "FrozenByBetrayal",
+            thresholdM: Number(c.threshold_m),
+            whistleblowerBps: Number(c.whistleblower_bps),
+            treasuryXlm: Number(c.treasury_balance) / 1e7,
+            totalBondedXlm: Number(c.total_bonded) / 1e7,
+            nonce: Number(c.nonce),
+            signers: (c.signers || []).map((s: { bond_stroops: bigint; slashed: boolean; ed25519_pk: Uint8Array }, idx: number) => ({
+              index: idx,
+              bondXlm: Number(s.bond_stroops) / 1e7,
+              slashed: Boolean(s.slashed),
+              pkHex: Buffer.from(s.ed25519_pk).toString("hex").slice(0, 14) + "…",
+            })),
+          };
+        })
+    );
+
+    const bIds = new Set<number>();
+    for (let i = 1; i <= Math.min(3, bCount); i++) bIds.add(i);
+    for (let i = Math.max(1, bCount - 5); i <= bCount; i++) bIds.add(i);
+
+    const bounties = await Promise.all(
+      Array.from(bIds)
+        .sort((a, b) => a - b)
+        .map(async (id) => {
+          const b = await simRead(cid, "get_bounty", [nativeToScVal(BigInt(id), { type: "u64" })], sourceAcc);
+          return {
+            id: Number(b.id),
+            committeeId: Number(b.committee_id),
+            kind: Number(b.betrayal_kind) === 1 ? "Bribe Conspiracy" : "Double-Sign Equivocation",
+            slashedSignersCount: Number(b.slashed_signers_count),
+            totalSlashedXlm: Number(b.total_slashed_stroops) / 1e7,
+            whistleblowerRewardXlm: Number(b.whistleblower_reward) / 1e7,
+            victimCompensationXlm: Number(b.victim_compensation) / 1e7,
+            stealthCommitmentHex: Buffer.from(b.stealth_commitment).toString("hex").slice(0, 24) + "…",
+            claimed: Boolean(b.claimed),
+            createdLedger: Number(b.created_ledger),
+            claimedLedger: Number(b.claimed_ledger),
+          };
+        })
+    );
+
+    return NextResponse.json({
+      network: DEPLOYMENT.network,
+      ledgerSequence: Number(stats.ledger_sequence || sol.ledger_sequence || 0),
+      contractId: cid,
+      wasmSizeBytes: DEPLOYMENT.contract.wasmSizeBytes,
+      stats: {
+        committeeCount: cCount,
+        betrayalCount: bCount,
+        claimedBountyCount: Number(stats.claimed_bounty_count || 0),
+        totalSlashedXlm: Number(stats.total_slashed_stroops || 0) / 1e7,
+        totalBountiesPaidXlm: Number(stats.total_bounties_paid || 0) / 1e7,
+        totalTreasuryProtectedXlm: Number(stats.total_treasury_protected || 0) / 1e7,
+      },
+      solvency: {
+        liveXlm: Number(sol.live_balance || 0) / 1e7,
+        accountedXlm: Number(sol.total_accounted || 0) / 1e7,
+        isSolvent: Boolean(sol.is_solvent),
+      },
+      committees,
+      bounties,
+      proofTxs: DEPLOYMENT.proofTxs,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to query Judas Testnet state" },
+      { status: 500 }
+    );
+  }
+}
