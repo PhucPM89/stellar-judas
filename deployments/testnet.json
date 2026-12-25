@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "deployedAt": "2026-12-25T08:34:15.888Z",
+  "version": "3.0.0",
+  "deployedAt": "2026-12-25T09:17:11.393Z",
   "network": "Stellar Protocol 30 Testnet",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "mainnetHorizonUrl": "https://horizon.stellar.org",
@@ -27,90 +27,127 @@
     }
   ],
   "contract": {
-    "contractId": "CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR",
-    "wasmSizeBytes": 28856,
-    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR"
+    "contractId": "CDFNGNTPKDOAEE4ME4J3WM5UTJBSVA333FEWOTPVXFRB5ROKHAYI2UEE",
+    "wasmSizeBytes": 40931,
+    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CDFNGNTPKDOAEE4ME4J3WM5UTJBSVA333FEWOTPVXFRB5ROKHAYI2UEE"
   },
   "multisigAccount": {
-    "contractId": "CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY",
+    "contractId": "CBRCKKARRU3MAYMW4FEBESSNFTD5J6CG4IGFH5UBGS34PCLJHO2Z2KXL",
     "wasmSizeBytes": 6391,
     "linkedCommitteeId": 2,
     "frozenBeforeBetrayal": false,
     "frozenAfterBetrayal": true,
-    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY"
+    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CBRCKKARRU3MAYMW4FEBESSNFTD5J6CG4IGFH5UBGS34PCLJHO2Z2KXL"
   },
   "bribeInstabilitySample": {
-    "committeeId": 3,
+    "committeeId": 4,
     "whistleblowerPayoffStroops": "80000000",
     "bribePerSignerStroops": "60000000",
     "defectionDominates": true,
     "leverageBps": 16000
   },
   "solvencySnapshot": {
-    "liveBalanceStroops": "1060000000",
-    "totalAccountedStroops": "1060000000",
+    "liveBalanceStroops": "1510000000",
+    "totalAccountedStroops": "1510000000",
     "unattributedSurplusStroops": "0",
     "isSolvent": true,
-    "ledgerSequence": 6432799
+    "ledgerSequence": 6433314
   },
   "statsSnapshot": {
-    "committeeCount": 3,
-    "betrayalCount": 2,
-    "oracleSlashesCount": 1,
-    "claimedBountyCount": 2,
-    "totalSlashedStroops": "280000000",
-    "totalWhistleblowerPaidStroops": "224000000",
-    "totalTreasuryProtectedStroops": "500000000"
+    "committeeCount": 4,
+    "betrayalCount": 3,
+    "oracleSlashesCount": 2,
+    "outlierSlashesCount": 1,
+    "claimedBountyCount": 3,
+    "schnorrClaimsCount": 1,
+    "totalSlashedStroops": "380000000",
+    "totalWhistleblowerPaidStroops": "304000000",
+    "totalTreasuryProtectedStroops": "750000000"
   },
   "transactions": [
     {
       "description": "Create Committee #1 (2-of-3 Bridge · 30 XLM Bonds + 30 XLM Treasury)",
       "method": "create_committee",
-      "hash": "9350d4e7452c1d43956f3ce75337b5d9b1e9c5e42f8f72fe5904843c56746071",
-      "ledger": 6432790,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9350d4e7452c1d43956f3ce75337b5d9b1e9c5e42f8f72fe5904843c56746071"
+      "hash": "116253b95baa5d80c5caa57d51eb7b782f535a3d648ca246b4578bbe92216f49",
+      "ledger": 6433299,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/116253b95baa5d80c5caa57d51eb7b782f535a3d648ca246b4578bbe92216f49"
     },
     {
       "description": "Committee #1 · Cartel Betrayal: Freeze 30 XLM Treasury, Slash 20 XLM Bonds, Lock 16 XLM Stealth",
       "method": "betray_collusion",
-      "hash": "ad34266f3c578316fe009e9467cfc348c518f384bf3153db6ce8aeedd54b362a",
-      "ledger": 6432791,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ad34266f3c578316fe009e9467cfc348c518f384bf3153db6ce8aeedd54b362a"
+      "hash": "45bc23b222e3189edbdcd9685a9ccd917dbb5028ff4c5ede8825963076ec3557",
+      "ledger": 6433300,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/45bc23b222e3189edbdcd9685a9ccd917dbb5028ff4c5ede8825963076ec3557"
     },
     {
       "description": "Committee #1 · Anonymous Whistleblower claims 16.00 XLM via Native BN254 G1 MSM!",
       "method": "claim_anonymous_bounty",
-      "hash": "7cc25f779d9dde8e2b0d073b62452282593b5090c3c153b28047cf5da977fd4c",
-      "ledger": 6432792,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7cc25f779d9dde8e2b0d073b62452282593b5090c3c153b28047cf5da977fd4c"
+      "hash": "8ed1534cd7804f2133e5eb202291f1bb9fccd7f9bf706bbce3a21a902f6e9625",
+      "ledger": 6433301,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/8ed1534cd7804f2133e5eb202291f1bb9fccd7f9bf706bbce3a21a902f6e9625"
     },
     {
       "description": "v2.0 · Create Committee #2 (SEP-40 Oracle Guard · 24 XLM Bonds + 20 XLM Treasury)",
       "method": "create_committee",
-      "hash": "ff19d8238dd5e01b84879baa723de2643a714e83a660d80d6dde5268a52e7a0d",
-      "ledger": 6432793,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ff19d8238dd5e01b84879baa723de2643a714e83a660d80d6dde5268a52e7a0d"
+      "hash": "075aeb1699a16424deb9d2acee19b5b5e562f5dffc38e053086b6af224568c24",
+      "ledger": 6433302,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/075aeb1699a16424deb9d2acee19b5b5e562f5dffc38e053086b6af224568c24"
     },
     {
       "description": "v2.0 · LIVE SEP-40 Oracle Price Equivocation Slash (BLND/USDC $0.14 vs $14.00) -> 8 XLM Slashed + Atomic Multisig Freeze!",
       "method": "betray_oracle_price_equivocation",
-      "hash": "f97967bd832adc4d4caf01abd40fcd303a5ac098dfdba41319e68c93ca696715",
-      "ledger": 6432797,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f97967bd832adc4d4caf01abd40fcd303a5ac098dfdba41319e68c93ca696715"
+      "hash": "a08f9cc0e6211aa614b04fdb32069d4b3e809c938806c513ce832b833d9cc03c",
+      "ledger": 6433306,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a08f9cc0e6211aa614b04fdb32069d4b3e809c938806c513ce832b833d9cc03c"
     },
     {
       "description": "v2.0 · Anonymous Oracle Whistleblower claims 6.40 XLM via Native BN254 G1 Pedersen Opening!",
       "method": "claim_anonymous_bounty",
-      "hash": "4b9e9ab8aef7dbcf1ac257458d18198ddbb1b073b0111cd39b89f1f28a28face",
-      "ledger": 6432798,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4b9e9ab8aef7dbcf1ac257458d18198ddbb1b073b0111cd39b89f1f28a28face"
+      "hash": "31c5d64d889f2f49a746ca03a2f4daae38eb8c46503f0d2f20bc70fa39849b23",
+      "ledger": 6433307,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/31c5d64d889f2f49a746ca03a2f4daae38eb8c46503f0d2f20bc70fa39849b23"
     },
     {
-      "description": "Create Committee #3 (Active Live Judge Interactive Bribe & SEP-40 Arena)",
+      "description": "v3.0 · Create Committee #3 (YieldBlox EWMA Guard · 30 XLM Bonds + 25 XLM Treasury)",
       "method": "create_committee",
-      "hash": "972c5377a4cf7bcf00f4474fb5039d8634a92077f4bca9b3326b67238f82d144",
-      "ledger": 6432799,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/972c5377a4cf7bcf00f4474fb5039d8634a92077f4bca9b3326b67238f82d144"
+      "hash": "db88e6dd724df35395f8ae3d4d07ae780e10c73fb346566de7830b5c79744f46",
+      "ledger": 6433308,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/db88e6dd724df35395f8ae3d4d07ae780e10c73fb346566de7830b5c79744f46"
+    },
+    {
+      "description": "v3.0 · Configure BLND/USDC EWMA Oracle Circuit-Breaker ($0.10 anchor, ±15% max deviation)",
+      "method": "configure_oracle_guard",
+      "hash": "fe5d604e35a3bfdb20629cef441526528cffb1b0bb831da1343c628fc5e0ca55",
+      "ledger": 6433309,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fe5d604e35a3bfdb20629cef441526528cffb1b0bb831da1343c628fc5e0ca55"
+    },
+    {
+      "description": "v3.0 · Honest 2-of-3 SEP-40 EWMA Update (BLND/USDC -> $0.108, EWMA anchor $0.102)",
+      "method": "submit_honest_oracle_price",
+      "hash": "e4908a38d9a8ee69fad8a8b65e621e8d1fb1c989fc7a659b08074a02ef23e0ff",
+      "ledger": 6433310,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/e4908a38d9a8ee69fad8a8b65e621e8d1fb1c989fc7a659b08074a02ef23e0ff"
+    },
+    {
+      "description": "v3.0 · LIVE YieldBlox Single-Price Outlier Slash (BLND/USDC $10.00 = 98x EWMA) -> 10 XLM Slashed + Circuit-Breaker Tripped!",
+      "method": "betray_oracle_outlier",
+      "hash": "07fc4b0cd322b43af4d66545f20fcffad2e42949f24a7a3f7bcd3f517cc53626",
+      "ledger": 6433312,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/07fc4b0cd322b43af4d66545f20fcffad2e42949f24a7a3f7bcd3f517cc53626"
+    },
+    {
+      "description": "v3.0 · Front-Run-Proof Relayer-Sponsored BN254-G1 Schnorr Claim (7.80 XLM Recipient + 0.20 XLM Relayer, 0 Secret On-Chain!)",
+      "method": "claim_bounty_schnorr_relayed",
+      "hash": "1015e0e3e3365a8c2cbc47b5a163ffda43e0510254d96ee0b29cabd8038f5bcc",
+      "ledger": 6433313,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1015e0e3e3365a8c2cbc47b5a163ffda43e0510254d96ee0b29cabd8038f5bcc"
+    },
+    {
+      "description": "Create Committee #4 (Active Live Judge Interactive Bribe & SEP-40 Arena)",
+      "method": "create_committee",
+      "hash": "c4c64a59644a3435fe9337029029a9309a688a22dca450fc3efd8751eb1bc50a",
+      "ledger": 6433314,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c4c64a59644a3435fe9337029029a9309a688a22dca450fc3efd8751eb1bc50a"
     }
   ]
 }

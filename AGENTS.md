@@ -1,6 +1,6 @@
-# JUDAS v2.0 — Engineering & Verification Guide
+# JUDAS v3.0 — Engineering & Verification Guide
 
-This repository contains **JUDAS v2.0**, a Stellar Protocol 30 (Soroban SDK `30.1.0`) anti-collusion M-of-N & SEP-40 Oracle Whistleblower Defense protocol consisting of two Soroban smart contracts:
+This repository contains **JUDAS v3.0**, a Stellar Protocol 30 (Soroban SDK `30.1.0`) anti-collusion M-of-N & SEP-40 Oracle Whistleblower Defense protocol consisting of two Soroban smart contracts:
 1. **`contracts/judas_vault/`** (`17` exported functions) — Bonded M-of-N committee vaults with:
    - **BN254 G1 Pedersen Stealth Bounties** (`env.crypto().bn254().g1_msm`) paying 80% of slashed cartel bonds to zero-history whistleblower wallets
    - **SEP-40 Oracle Price Equivocation Fraud Proofs** (`betray_oracle_price_equivocation`) — zero synthetic bribe domain; slashes oracle signers who sign conflicting prices at the same timestamp (addressing Stellar's `$10.8M` YieldBlox/Blend oracle attack class)
@@ -9,7 +9,7 @@ This repository contains **JUDAS v2.0**, a Stellar Protocol 30 (Soroban SDK `30.
 
 ## Quick Verification Commands
 
-### 1. Run all 24 Rust contract & adversarial tests across both workspace crates
+### 1. Run all 32 Rust contract & adversarial tests across both workspace crates
 ```bash
 cargo test --workspace
 ```

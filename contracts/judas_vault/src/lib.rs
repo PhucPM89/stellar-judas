@@ -3,7 +3,7 @@
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::bn254::{Bn254Fr, Bn254G1Affine},
-    token, Address, Bytes, BytesN, Env, String, Vec,
+    token, xdr::ToXdr, Address, Bytes, BytesN, Env, String, Vec,
 };
 
 #[cfg(test)]
@@ -65,6 +65,14 @@ pub enum JudasError {
     SolvencyViolation = 24,
     IdenticalOraclePrices = 25,
     InvalidBribeAmount = 26,
+    InvalidRelayerFee = 27,
+    InvalidSchnorrProof = 28,
+    OracleGuardNotFound = 29,
+    InvalidOracleGuardConfig = 30,
+    PriceWithinSafeBounds = 31,
+    OracleCircuitBreakerTripped = 32,
+    InvalidOraclePrice = 33,
+    StaleOracleTimestamp = 34,
 }
 
 #[contracttype]
@@ -139,11 +147,36 @@ pub struct BribeInstabilityReport {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OracleGuard {
+    pub committee_id: u64,
+    pub asset_code: String,
+    pub anchor_price: i128,
+    pub last_price: i128,
+    pub last_timestamp: u64,
+    pub max_deviation_bps: u32,
+    pub updates_count: u64,
+    pub circuit_breaker_tripped: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RelayedClaimReceipt {
+    pub bounty_id: u64,
+    pub recipient: Address,
+    pub relayer: Address,
+    pub recipient_payout: i128,
+    pub relayer_fee: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GlobalStats {
     pub committee_count: u64,
     pub betrayal_count: u64,
     pub oracle_slashes_count: u64,
+    pub outlier_slashes_count: u64,
     pub claimed_bounty_count: u64,
+    pub schnorr_claims_count: u64,
     pub total_slashed_stroops: i128,
     pub total_bounties_paid: i128,
     pub total_treasury_protected: i128,
@@ -170,10 +203,13 @@ enum DataKey {
     Bounty(u64),
     TotalAccounted(Address),
     OracleSlashesCount,
+    OutlierSlashesCount,
     ClaimedCount,
+    SchnorrClaimsCount,
     TotalSlashed,
     TotalWhistleblowerPaid,
     TotalTreasuryProtected,
+    OracleGuard(u64, String),
 }
 
 #[contractevent(topics = ["judas", "betrayal"])]
@@ -210,6 +246,40 @@ impl JudasVaultContract {
         recipient: Address,
     ) -> BytesN<64> {
         Self::pedersen_commit(&env, &secret, &recipient).to_bytes()
+    }
+
+    /// JUDAS v3.0 — Compute Protocol 25 BN254 G1 Schnorr Stealth Public Key `P = secret * G1`.
+    /// Unlike Pedersen commitments, `P` does NOT commit to any recipient at betrayal time and
+    /// `secret` NEVER touches the chain during claim — defeating mempool front-running 100%!
+    pub fn compute_schnorr_stealth_pk(env: Env, secret: BytesN<32>) -> BytesN<64> {
+        let bn = env.crypto().bn254();
+        let g = Bn254G1Affine::from_bytes(BytesN::from_array(&env, &BN254_G1_GEN));
+        let s_fr = Self::mask_scalar_to_fr(&env, &secret);
+        bn.g1_mul(&g, &s_fr).to_bytes()
+    }
+
+    /// JUDAS v3.0 — Deterministic Fiat-Shamir challenge scalar `e` (< r, 253-bit canonical Fr)
+    /// cryptographically binding `(network_id, contract, bounty_id, recipient, relayer, relayer_fee, P, R)`.
+    /// Any mempool bot trying to swap `recipient` or `relayer` invalidates `e` immediately!
+    #[allow(clippy::too_many_arguments)]
+    pub fn preview_schnorr_challenge(
+        env: Env,
+        bounty_id: u64,
+        recipient: Address,
+        relayer: Address,
+        relayer_fee: i128,
+        stealth_pk: BytesN<64>,
+        nonce_r: BytesN<64>,
+    ) -> BytesN<32> {
+        Self::compute_schnorr_challenge_bytes(
+            &env,
+            bounty_id,
+            &recipient,
+            &relayer,
+            relayer_fee,
+            &stealth_pk,
+            &nonce_r,
+        )
     }
 
     /// Preview canonical bribe/conspiracy payload message that colluding signers sign off-chain.
@@ -690,6 +760,345 @@ impl JudasVaultContract {
         Self::finalize_betrayal(&env, &mut vault, 3, 1, slashed, stealth_commitment)
     }
 
+    /// JUDAS v3.0 — FRONT-RUN-PROOF, RELAYER-SPONSORED ZERO-TRACE BN254-G1 SCHNORR CLAIM:
+    /// Solves TWO fatal real-world whistleblower vulnerabilities simultaneously:
+    /// 1. Secret `s` NEVER enters the mempool (only Schnorr PoK `(R, z)` is submitted).
+    /// 2. `challenge = HashToFr(..., recipient, relayer, relayer_fee, P, R)` binds the exact
+    ///    recipient & relayer fee, so MEV bots CANNOT front-run or hijack the payout, AND ANY
+    ///    public relayer can submit the TX on behalf of a brand-new 0-XLM whistleblower address!
+    /// Native Protocol 25 verification: `z * G1 == R + e * P` via `bn254().g1_mul` + `g1_add`.
+    pub fn claim_bounty_schnorr_relayed(
+        env: Env,
+        bounty_id: u64,
+        recipient: Address,
+        relayer: Address,
+        relayer_fee: i128,
+        nonce_r: BytesN<64>,
+        response_z: BytesN<32>,
+    ) -> Result<RelayedClaimReceipt, JudasError> {
+        Self::bump_instance(&env);
+        let mut bounty = Self::load_bounty(&env, bounty_id)?;
+        if bounty.claimed {
+            return Err(JudasError::BountyAlreadyClaimed);
+        }
+        let payout = bounty.whistleblower_reward;
+        if relayer_fee < 0 || relayer_fee >= payout {
+            return Err(JudasError::InvalidRelayerFee);
+        }
+        // Validate R and P are valid non-infinity BN254 G1 points and z is canonical (< r)
+        Self::verify_commitment_on_curve(&env, &nonce_r)?;
+        Self::verify_commitment_on_curve(&env, &bounty.stealth_commitment)?;
+        if !Self::is_canonical_bn254_fr(&response_z) {
+            return Err(JudasError::InvalidSchnorrProof);
+        }
+
+        let e_bytes = Self::compute_schnorr_challenge_bytes(
+            &env,
+            bounty_id,
+            &recipient,
+            &relayer,
+            relayer_fee,
+            &bounty.stealth_commitment,
+            &nonce_r,
+        );
+        let bn = env.crypto().bn254();
+        let g = Bn254G1Affine::from_bytes(BytesN::from_array(&env, &BN254_G1_GEN));
+        let r_pt = Bn254G1Affine::from_bytes(nonce_r);
+        let p_pt = Bn254G1Affine::from_bytes(bounty.stealth_commitment.clone());
+        let z_fr = Bn254Fr::from_bytes(response_z);
+        let e_fr = Bn254Fr::from_bytes(e_bytes);
+
+        let lhs = bn.g1_mul(&g, &z_fr);
+        let ep = bn.g1_mul(&p_pt, &e_fr);
+        let rhs = bn.g1_add(&r_pt, &ep);
+        if lhs.to_bytes() != rhs.to_bytes() {
+            return Err(JudasError::InvalidSchnorrProof);
+        }
+
+        let vault = Self::load_committee(&env, bounty.committee_id)?;
+        let recipient_payout = payout.checked_sub(relayer_fee).ok_or(JudasError::Overflow)?;
+
+        bounty.claimed = true;
+        bounty.claimed_ledger = env.ledger().sequence();
+        Self::save_bounty(&env, &bounty);
+
+        Self::sub_accounted(&env, &vault.token, payout)?;
+        let tok = token::Client::new(&env, &vault.token);
+        if recipient_payout > 0 {
+            tok.transfer(&env.current_contract_address(), &recipient, &recipient_payout);
+        }
+        if relayer_fee > 0 {
+            tok.transfer(&env.current_contract_address(), &relayer, &relayer_fee);
+        }
+
+        let claimed_n = env
+            .storage()
+            .instance()
+            .get(&DataKey::ClaimedCount)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(JudasError::Overflow)?;
+        env.storage().instance().set(&DataKey::ClaimedCount, &claimed_n);
+
+        let schnorr_n = env
+            .storage()
+            .instance()
+            .get(&DataKey::SchnorrClaimsCount)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(JudasError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::SchnorrClaimsCount, &schnorr_n);
+
+        let paid_sum = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalWhistleblowerPaid)
+            .unwrap_or(0i128)
+            .checked_add(payout)
+            .ok_or(JudasError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalWhistleblowerPaid, &paid_sum);
+
+        StealthClaimedEvent {
+            bounty_id,
+            recipient: recipient.clone(),
+            amount: recipient_payout,
+        }
+        .publish(&env);
+
+        Ok(RelayedClaimReceipt {
+            bounty_id,
+            recipient,
+            relayer,
+            recipient_payout,
+            relayer_fee,
+        })
+    }
+
+    /// JUDAS v3.0 — Configure an On-Chain EWMA/Anchor Oracle Circuit-Breaker Guard for an asset
+    /// (e.g., XLM/USDC, BLND/USDC). Protects DeFi protocols against single-price oracle manipulation
+    /// exploits like Stellar's $10.8M YieldBlox/Blend attack even when the oracle NEVER equivocates!
+    pub fn configure_oracle_guard(
+        env: Env,
+        guardian: Address,
+        committee_id: u64,
+        asset_code: String,
+        initial_anchor_price: i128,
+        max_deviation_bps: u32,
+    ) -> Result<OracleGuard, JudasError> {
+        guardian.require_auth();
+        Self::bump_instance(&env);
+        let vault = Self::load_committee(&env, committee_id)?;
+        if guardian != vault.guardian_recovery {
+            return Err(JudasError::InvalidOracleGuardConfig);
+        }
+        if initial_anchor_price <= 0 || max_deviation_bps < 100 || max_deviation_bps > 5_000 {
+            return Err(JudasError::InvalidOracleGuardConfig);
+        }
+        let guard = OracleGuard {
+            committee_id,
+            asset_code: asset_code.clone(),
+            anchor_price: initial_anchor_price,
+            last_price: initial_anchor_price,
+            last_timestamp: env.ledger().timestamp(),
+            max_deviation_bps,
+            updates_count: 0,
+            circuit_breaker_tripped: false,
+        };
+        Self::save_oracle_guard(&env, &guard);
+        Ok(guard)
+    }
+
+    /// JUDAS v3.0 — Legitimate M-of-N SEP-40 Oracle Quorum Price Update.
+    /// Rejects out-of-bounds manipulated prices automatically and updates the on-chain EWMA anchor
+    /// (`new_anchor = (3 * anchor + price) / 4`) smoothly so sudden flash-loan spikes cannot move it.
+    pub fn submit_honest_oracle_price(
+        env: Env,
+        committee_id: u64,
+        asset_code: String,
+        timestamp: u64,
+        price_scaled_1e7: i128,
+        quorum_sigs: Vec<CollusionSig>,
+    ) -> Result<OracleGuard, JudasError> {
+        Self::bump_instance(&env);
+        if price_scaled_1e7 <= 0 {
+            return Err(JudasError::InvalidOraclePrice);
+        }
+        let vault = Self::load_committee(&env, committee_id)?;
+        if vault.status != CommitteeStatus::Active {
+            return Err(JudasError::CommitteeFrozen);
+        }
+        let mut guard = Self::load_oracle_guard(&env, committee_id, &asset_code)?;
+        if guard.circuit_breaker_tripped {
+            return Err(JudasError::OracleCircuitBreakerTripped);
+        }
+        if timestamp < guard.last_timestamp {
+            return Err(JudasError::StaleOracleTimestamp);
+        }
+        if Self::exceeds_deviation_bps(price_scaled_1e7, guard.anchor_price, guard.max_deviation_bps)? {
+            return Err(JudasError::OracleCircuitBreakerTripped);
+        }
+        if quorum_sigs.len() < vault.threshold_m {
+            return Err(JudasError::QuorumNotMet);
+        }
+        let msg = Self::preview_sep40_oracle_price(
+            env.clone(),
+            committee_id,
+            asset_code,
+            timestamp,
+            price_scaled_1e7,
+        );
+        let mut seen_mask: u32 = 0;
+        let mut valid_count: u32 = 0;
+        for i in 0..quorum_sigs.len() {
+            let cs = quorum_sigs.get(i).ok_or(JudasError::QuorumNotMet)?;
+            if cs.signer_index >= vault.signers.len() {
+                return Err(JudasError::SignerNotInCommittee);
+            }
+            let bit = 1u32 << cs.signer_index;
+            if (seen_mask & bit) != 0 {
+                return Err(JudasError::DuplicateQuorumSigner);
+            }
+            seen_mask |= bit;
+            let sb = vault
+                .signers
+                .get(cs.signer_index)
+                .ok_or(JudasError::SignerNotInCommittee)?;
+            if sb.slashed {
+                return Err(JudasError::SignerAlreadySlashed);
+            }
+            env.crypto().ed25519_verify(&sb.ed25519_pk, &msg, &cs.signature);
+            valid_count += 1;
+        }
+        if valid_count < vault.threshold_m {
+            return Err(JudasError::QuorumNotMet);
+        }
+
+        // Smooth EWMA anchor update: (3 * anchor + price) / 4
+        let next_anchor = guard
+            .anchor_price
+            .checked_mul(3)
+            .ok_or(JudasError::Overflow)?
+            .checked_add(price_scaled_1e7)
+            .ok_or(JudasError::Overflow)?
+            / 4;
+        guard.anchor_price = next_anchor;
+        guard.last_price = price_scaled_1e7;
+        guard.last_timestamp = timestamp;
+        guard.updates_count = guard.updates_count.checked_add(1).ok_or(JudasError::Overflow)?;
+        Self::save_oracle_guard(&env, &guard);
+        Ok(guard)
+    }
+
+    /// JUDAS v3.0 — AUTONOMOUS SINGLE-PRICE ORACLE MANIPULATION FRAUD PROOF (YIELDBLOX KILLER!):
+    /// Even if a compromised oracle NEVER equivocates (only signs ONE catastrophic fake price,
+    /// e.g. 100x spot like Stellar's $10.8M YieldBlox exploit), ANY watchtower submits that single
+    /// Ed25519-signed SEP-40 attestation -> contract proves signature validity AND circuit-breaker
+    /// deviation breach -> immediately slashes 100% of that oracle's bond, trips the circuit breaker,
+    /// freezes all linked `JudasMultisigAccount::__check_auth` vaults, and locks 80% in a BN254-G1
+    /// Schnorr Zero-Trace Stealth Bounty!
+    #[allow(clippy::too_many_arguments)]
+    pub fn betray_oracle_outlier(
+        env: Env,
+        committee_id: u64,
+        signer_index: u32,
+        asset_code: String,
+        timestamp: u64,
+        manipulated_price: i128,
+        signature: BytesN<64>,
+        stealth_commitment: BytesN<64>,
+    ) -> Result<StealthBounty, JudasError> {
+        Self::bump_instance(&env);
+        Self::verify_commitment_on_curve(&env, &stealth_commitment)?;
+
+        let mut guard = Self::load_oracle_guard(&env, committee_id, &asset_code)?;
+        let is_outlier = manipulated_price <= 0
+            || Self::exceeds_deviation_bps(manipulated_price, guard.anchor_price, guard.max_deviation_bps)?;
+        if !is_outlier {
+            return Err(JudasError::PriceWithinSafeBounds);
+        }
+
+        let mut vault = Self::load_committee(&env, committee_id)?;
+        let mut signer = vault
+            .signers
+            .get(signer_index)
+            .ok_or(JudasError::SignerNotInCommittee)?;
+        if signer.slashed || signer.bond_stroops <= 0 {
+            return Err(JudasError::SignerAlreadySlashed);
+        }
+
+        let msg = Self::preview_sep40_oracle_price(
+            env.clone(),
+            committee_id,
+            asset_code,
+            timestamp,
+            manipulated_price,
+        );
+        env.crypto().ed25519_verify(&signer.ed25519_pk, &msg, &signature);
+
+        // Trip circuit breaker permanently for this feed until guardian intervenes
+        guard.circuit_breaker_tripped = true;
+        Self::save_oracle_guard(&env, &guard);
+
+        let slashed = signer.bond_stroops;
+        signer.bond_stroops = 0;
+        signer.slashed = true;
+        vault.signers.set(signer_index, signer);
+
+        let oracle_slashes: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::OracleSlashesCount)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(JudasError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::OracleSlashesCount, &oracle_slashes);
+
+        let outlier_slashes: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::OutlierSlashesCount)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(JudasError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::OutlierSlashesCount, &outlier_slashes);
+
+        // betrayal_kind = 4 (Single-Price Oracle Manipulation / EWMA Circuit-Breaker Outlier)
+        Self::finalize_betrayal(&env, &mut vault, 4, 1, slashed, stealth_commitment)
+    }
+
+    pub fn get_oracle_guard(
+        env: Env,
+        committee_id: u64,
+        asset_code: String,
+    ) -> Result<OracleGuard, JudasError> {
+        Self::load_oracle_guard(&env, committee_id, &asset_code)
+    }
+
+    /// Safe DeFi consumer oracle getter: reverts automatically if committee is frozen OR circuit breaker tripped!
+    pub fn get_safe_oracle_price(
+        env: Env,
+        committee_id: u64,
+        asset_code: String,
+    ) -> Result<i128, JudasError> {
+        let vault = Self::load_committee(&env, committee_id)?;
+        if vault.status != CommitteeStatus::Active {
+            return Err(JudasError::CommitteeFrozen);
+        }
+        let guard = Self::load_oracle_guard(&env, committee_id, &asset_code)?;
+        if guard.circuit_breaker_tripped {
+            return Err(JudasError::OracleCircuitBreakerTripped);
+        }
+        Ok(guard.last_price)
+    }
+
     /// Fast cross-contract check invoked by `JudasMultisigAccount::__check_auth` on every outgoing TX.
     pub fn is_committee_frozen(env: Env, committee_id: u64) -> bool {
         match Self::load_committee(&env, committee_id) {
@@ -766,7 +1175,17 @@ impl JudasVaultContract {
                 .instance()
                 .get(&DataKey::OracleSlashesCount)
                 .unwrap_or(0),
+            outlier_slashes_count: env
+                .storage()
+                .instance()
+                .get(&DataKey::OutlierSlashesCount)
+                .unwrap_or(0),
             claimed_bounty_count: env.storage().instance().get(&DataKey::ClaimedCount).unwrap_or(0),
+            schnorr_claims_count: env
+                .storage()
+                .instance()
+                .get(&DataKey::SchnorrClaimsCount)
+                .unwrap_or(0),
             total_slashed_stroops: env.storage().instance().get(&DataKey::TotalSlashed).unwrap_or(0),
             total_bounties_paid: env
                 .storage()
@@ -899,6 +1318,101 @@ impl JudasVaultContract {
         .publish(env);
 
         Ok(bounty)
+    }
+
+    fn mask_scalar_to_fr(env: &Env, raw: &BytesN<32>) -> Bn254Fr {
+        let mut arr = raw.to_array();
+        arr[0] &= 0x1F; // Strictly < BN254 r (2^253 < 0x3064...)
+        Bn254Fr::from_bytes(BytesN::from_array(env, &arr))
+    }
+
+    fn is_canonical_bn254_fr(bytes: &BytesN<32>) -> bool {
+        // BN254 scalar field modulus r = 0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001
+        const BN254_R: [u8; 32] = [
+            0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81,
+            0x58, 0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93,
+            0xf0, 0x00, 0x00, 0x01,
+        ];
+        let arr = bytes.to_array();
+        for i in 0..32 {
+            if arr[i] < BN254_R[i] {
+                return true;
+            }
+            if arr[i] > BN254_R[i] {
+                return false;
+            }
+        }
+        false
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn compute_schnorr_challenge_bytes(
+        env: &Env,
+        bounty_id: u64,
+        recipient: &Address,
+        relayer: &Address,
+        relayer_fee: i128,
+        stealth_pk: &BytesN<64>,
+        nonce_r: &BytesN<64>,
+    ) -> BytesN<32> {
+        let mut msg = Bytes::from_slice(env, b"JUDAS:SCHNORR_CLAIM:v3:");
+        msg.extend_from_slice(&env.ledger().network_id().to_array());
+        let contract_xdr = env.current_contract_address().to_xdr(env);
+        msg.extend_from_slice(&(contract_xdr.len()).to_be_bytes());
+        msg.append(&contract_xdr);
+        msg.extend_from_slice(&bounty_id.to_be_bytes());
+        let rec_hash = env.crypto().sha256(&recipient.to_string().to_bytes());
+        msg.extend_from_slice(&rec_hash.to_array());
+        let rel_hash = env.crypto().sha256(&relayer.to_string().to_bytes());
+        msg.extend_from_slice(&rel_hash.to_array());
+        msg.extend_from_slice(&relayer_fee.to_be_bytes());
+        msg.extend_from_slice(&stealth_pk.to_array());
+        msg.extend_from_slice(&nonce_r.to_array());
+        let mut h = env.crypto().sha256(&msg).to_array();
+        h[0] &= 0x1F; // 253-bit canonical BN254 Fr scalar
+        BytesN::from_array(env, &h)
+    }
+
+    fn exceeds_deviation_bps(
+        price: i128,
+        anchor: i128,
+        max_deviation_bps: u32,
+    ) -> Result<bool, JudasError> {
+        let diff = if price >= anchor {
+            price.checked_sub(anchor).ok_or(JudasError::Overflow)?
+        } else {
+            anchor.checked_sub(price).ok_or(JudasError::Overflow)?
+        };
+        let lhs = diff.checked_mul(BPS_DENOM).ok_or(JudasError::Overflow)?;
+        let rhs = anchor
+            .checked_mul(max_deviation_bps as i128)
+            .ok_or(JudasError::Overflow)?;
+        Ok(lhs > rhs)
+    }
+
+    fn load_oracle_guard(
+        env: &Env,
+        committee_id: u64,
+        asset_code: &String,
+    ) -> Result<OracleGuard, JudasError> {
+        let key = DataKey::OracleGuard(committee_id, asset_code.clone());
+        let g: OracleGuard = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(JudasError::OracleGuardNotFound)?;
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, COMMITTEE_TTL_THRESHOLD, COMMITTEE_TTL_EXTEND_TO);
+        Ok(g)
+    }
+
+    fn save_oracle_guard(env: &Env, g: &OracleGuard) {
+        let key = DataKey::OracleGuard(g.committee_id, g.asset_code.clone());
+        env.storage().persistent().set(&key, g);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, COMMITTEE_TTL_THRESHOLD, COMMITTEE_TTL_EXTEND_TO);
     }
 
     fn pedersen_commit(env: &Env, secret: &BytesN<32>, recipient: &Address) -> Bn254G1Affine {

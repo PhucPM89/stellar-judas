@@ -201,7 +201,7 @@ export default function HomePage() {
 
               <p className="mt-7 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
                 Every M-of-N multisig, bridge, and SEP-40 oracle dies to covert bribery (like Stellar&apos;s $10.8M YieldBlox exploit).
-                JUDAS v2.0 combines <strong className="font-medium text-amber-300">SEP-40 Oracle Price Equivocation Fraud Proofs</strong>,
+                JUDAS v3.0 combines <strong className="font-medium text-amber-300">SEP-40 Oracle Price Equivocation Fraud Proofs</strong>,
                 a native <strong className="font-medium text-white">JudasMultisigAccount (__check_auth) Atomic Freeze</strong>, and{" "}
                 <strong className="font-medium text-sky-300">Protocol 25 BN254 G1 Pedersen Stealth Bounties</strong> paying 80% anonymously.
               </p>
@@ -224,7 +224,7 @@ export default function HomePage() {
                   onClick={() => navigate("attack")}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/[0.08]"
                 >
-                  Run 9-Vector Attack Lab
+                  Run 11-Vector Attack Lab
                 </button>
               </div>
 
@@ -245,7 +245,7 @@ export default function HomePage() {
                 <div>
                   <div className="text-xs text-slate-400">Attack Lab / Rust Tests</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    9/9 · 24 PASS
+                    11/11 · 32 PASS
                   </div>
                 </div>
                 <div>
@@ -523,7 +523,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex items-center gap-2">
             <EyeOff className="h-3.5 w-3.5 text-amber-400" />
-            <span>JUDAS v2.0 · SEP-40 Oracle Equivocation, JudasMultisigAccount (__check_auth) &amp; BN254 Stealth on Stellar P30</span>
+            <span>JUDAS v3.0 · SEP-40 Oracle Equivocation, JudasMultisigAccount (__check_auth) &amp; BN254 Stealth on Stellar P30</span>
           </div>
           <a
             href={`https://stellar.expert/explorer/testnet/contract/${DEPLOYMENT.contract.contractId}`}

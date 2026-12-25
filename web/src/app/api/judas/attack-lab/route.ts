@@ -145,7 +145,7 @@ export async function POST() {
       const sim = await simCall(
         cid,
         "betray_collusion",
-        [u64(3), u64(1), addr(DEPLOYMENT.attackerDestAddress), i128(10_000_000), ev, bytes(Buffer.alloc(64, 0))],
+        [u64(4), u64(1), addr(DEPLOYMENT.attackerDestAddress), i128(10_000_000), ev, bytes(Buffer.alloc(64, 0))],
         sourceAcc
       );
       const err = errStr(sim);
@@ -163,7 +163,7 @@ export async function POST() {
     // 6. Exploit #5: Fake Equivocation Using Two Identical Vote Hashes
     {
       const h = crypto.createHash("sha256").update("SAME_PROPOSAL").digest();
-      const vSim = await simCall(cid, "preview_epoch_vote", [u64(3), u64(10), bytes(h)], sourceAcc);
+      const vSim = await simCall(cid, "preview_epoch_vote", [u64(4), u64(10), bytes(h)], sourceAcc);
       const msg = rpc.Api.isSimulationSuccess(vSim) && vSim.result ? Buffer.from(scValToNative(vSim.result.retval)) : Buffer.from("x");
       const sig = signers[0].sign(msg);
       const commitSim = await simCall(cid, "compute_stealth_commitment", [bytes(Buffer.alloc(32, 7)), addr(DEPLOYMENT.anonClaimerAddress)], sourceAcc);
@@ -171,7 +171,7 @@ export async function POST() {
       const sim = await simCall(
         cid,
         "betray_equivocation",
-        [u64(3), u64(10), u32(0), bytes(h), bytes(sig), bytes(h), bytes(sig), bytes(commit)],
+        [u64(4), u64(10), u32(0), bytes(h), bytes(sig), bytes(h), bytes(sig), bytes(commit)],
         sourceAcc
       );
       const err = errStr(sim);
@@ -194,7 +194,7 @@ export async function POST() {
       const sim = await simCall(
         cid,
         "betray_collusion",
-        [u64(3), u64(99), addr(DEPLOYMENT.attackerDestAddress), i128(10_000_000), ev, bytes(commit)],
+        [u64(4), u64(99), addr(DEPLOYMENT.attackerDestAddress), i128(10_000_000), ev, bytes(commit)],
         sourceAcc
       );
       const err = errStr(sim);
@@ -212,7 +212,7 @@ export async function POST() {
     // 8. Exploit #7 (v2.0): Fake SEP-40 Oracle Price Equivocation Using Two Identical Prices
     {
       const assetSc = nativeToScVal("BLND/USDC", { type: "string" });
-      const msgSim = await simCall(cid, "preview_sep40_oracle_price", [u64(3), assetSc, u64(1_766_600_999n), i128(1_400_000)], sourceAcc);
+      const msgSim = await simCall(cid, "preview_sep40_oracle_price", [u64(4), assetSc, u64(1_766_600_999n), i128(1_400_000)], sourceAcc);
       const msg = rpc.Api.isSimulationSuccess(msgSim) && msgSim.result ? Buffer.from(scValToNative(msgSim.result.retval)) : Buffer.from("x");
       const sig = signers[0].sign(msg);
       const commitSim = await simCall(cid, "compute_stealth_commitment", [bytes(Buffer.alloc(32, 0x33)), addr(DEPLOYMENT.anonClaimerAddress)], sourceAcc);
@@ -220,7 +220,7 @@ export async function POST() {
       const sim = await simCall(
         cid,
         "betray_oracle_price_equivocation",
-        [u64(3), u32(0), assetSc, u64(1_766_600_999n), i128(1_400_000), bytes(sig), i128(1_400_000), bytes(sig), bytes(commit)],
+        [u64(4), u32(0), assetSc, u64(1_766_600_999n), i128(1_400_000), bytes(sig), i128(1_400_000), bytes(sig), bytes(commit)],
         sourceAcc
       );
       const err = errStr(sim);
@@ -248,6 +248,49 @@ export async function POST() {
         detail: isFrozen
           ? `JudasMultisigAccount (${DEPLOYMENT.multisigAccount.contractId.slice(0, 10)}…) verified cross-contract freeze == true against JudasVault Committee #2.`
           : "Atomic freeze check failed",
+      });
+    }
+
+    // 10. Exploit #8 (v3.0): DeFi Protocol Reads Tripped YieldBlox Circuit-Breaker Feed on Committee #3
+    {
+      const assetSc = nativeToScVal("BLND/USDC", { type: "string" });
+      const sim = await simCall(cid, "get_safe_oracle_price", [u64(3), assetSc], sourceAcc);
+      const err = errStr(sim);
+      results.push({
+        id: "v3-yieldblox-circuit-breaker",
+        title: "Exploit #8 (v3.0): Lending Protocol Reads Manipulated BLND/USDC Feed After 98x Outlier Slash",
+        category: "EXPLOIT",
+        expected: "Fail-closed with JudasError::CommitteeFrozen (#10) or OracleCircuitBreakerTripped (#32)",
+        passed: !rpc.Api.isSimulationSuccess(sim) && (err.includes("#10") || err.includes("#32")),
+        detail: "Even without equivocation, single-price 98x BLND/USDC outlier tripped EWMA Circuit-Breaker — DeFi consumers fail closed automatically.",
+        errorCode: err,
+      });
+    }
+
+    // 11. Exploit #9 (v3.0): Replay / Front-Run Paid Relayer-Sponsored BN254-G1 Schnorr Bounty #3
+    {
+      const sim = await simCall(
+        cid,
+        "claim_bounty_schnorr_relayed",
+        [
+          u64(3),
+          addr(DEPLOYMENT.attackerDestAddress),
+          addr(DEPLOYMENT.funderAddress),
+          i128(1_000_000),
+          bytes(Buffer.alloc(64, 1)),
+          bytes(Buffer.alloc(32, 1)),
+        ],
+        sourceAcc
+      );
+      const err = errStr(sim);
+      results.push({
+        id: "v3-schnorr-frontrun-replay",
+        title: "Exploit #9 (v3.0): MEV Bot Front-Runs / Replays Relayer-Sponsored BN254-G1 Schnorr Claim #3",
+        category: "EXPLOIT",
+        expected: "Reject with JudasError::BountyAlreadyClaimed (#18) or InvalidSchnorrProof (#28)",
+        passed: !rpc.Api.isSimulationSuccess(sim) && (err.includes("#18") || err.includes("#28")),
+        detail: "Zero-trace Schnorr PoK cryptographically binds (recipient, relayer, relayer_fee) and consumes nullifier atomically — 100% front-run proof.",
+        errorCode: err,
       });
     }
 

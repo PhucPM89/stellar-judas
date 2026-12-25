@@ -1,5 +1,5 @@
 export const DEPLOYMENT = {
-  version: "2.0.0",
+  version: "3.0.0",
   network: "Stellar Protocol 30 Testnet",
   rpcUrl: "https://soroban-testnet.stellar.org",
   mainnetHorizonUrl: "https://horizon.stellar.org",
@@ -29,39 +29,39 @@ export const DEPLOYMENT = {
     },
   ],
   contract: {
-    contractId: "CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR",
-    wasmSizeBytes: 28856,
+    contractId: "CDFNGNTPKDOAEE4ME4J3WM5UTJBSVA333FEWOTPVXFRB5ROKHAYI2UEE",
+    wasmSizeBytes: 40931,
   },
   multisigAccount: {
-    contractId: "CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY",
+    contractId: "CBRCKKARRU3MAYMW4FEBESSNFTD5J6CG4IGFH5UBGS34PCLJHO2Z2KXL",
     wasmSizeBytes: 6391,
     linkedCommitteeId: 2,
   },
   proofTxs: [
     {
       label: "Committee #1 · Cartel Betrayal: Froze 30 XLM Treasury, Slashed 20 XLM Cartel, Locked 16 XLM Stealth",
-      hash: "ad34266f3c578316fe009e9467cfc348c518f384bf3153db6ce8aeedd54b362a",
-      ledger: 6432791,
+      hash: "45bc23b222e3189edbdcd9685a9ccd917dbb5028ff4c5ede8825963076ec3557",
+      ledger: 6433300,
     },
     {
       label: "Committee #1 · Anonymous Whistleblower claimed 16.00 XLM via Native Protocol 25 BN254 G1 MSM!",
-      hash: "7cc25f779d9dde8e2b0d073b62452282593b5090c3c153b28047cf5da977fd4c",
-      ledger: 6432792,
+      hash: "8ed1534cd7804f2133e5eb202291f1bb9fccd7f9bf706bbce3a21a902f6e9625",
+      ledger: 6433301,
     },
     {
-      label: "v2.0 Committee #2 · LIVE SEP-40 Oracle Price Equivocation Slash (BLND/USDC $0.14 vs $14.00) + Atomic Multisig Freeze!",
-      hash: "f97967bd832adc4d4caf01abd40fcd303a5ac098dfdba41319e68c93ca696715",
-      ledger: 6432797,
+      label: "v2.0 Committee #2 · LIVE SEP-40 Oracle Equivocation Slash (BLND/USDC $0.14 vs $14.00) + Atomic Multisig Freeze!",
+      hash: "a08f9cc0e6211aa614b04fdb32069d4b3e809c938806c513ce832b833d9cc03c",
+      ledger: 6433306,
     },
     {
-      label: "v2.0 Committee #2 · Anonymous Oracle Whistleblower claimed 6.40 XLM via BN254 G1 Pedersen Opening!",
-      hash: "4b9e9ab8aef7dbcf1ac257458d18198ddbb1b073b0111cd39b89f1f28a28face",
-      ledger: 6432798,
+      label: "v3.0 Committee #3 · LIVE YieldBlox Single-Price Outlier Slash (BLND/USDC $10.00 = 98x EWMA) + Circuit-Breaker Tripped!",
+      hash: "07fc4b0cd322b43af4d66545f20fcffad2e42949f24a7a3f7bcd3f517cc53626",
+      ledger: 6433312,
     },
     {
-      label: "Committee #3 · Active Live Judge Interactive Bribe & SEP-40 Oracle Arena deployed",
-      hash: "972c5377a4cf7bcf00f4474fb5039d8634a92077f4bca9b3326b67238f82d144",
-      ledger: 6432799,
+      label: "v3.0 Committee #3 · Front-Run-Proof Relayer-Sponsored BN254-G1 Schnorr Claim (7.80 XLM + 0.20 XLM Relayer, 0 Secret On-Chain!)",
+      hash: "1015e0e3e3365a8c2cbc47b5a163ffda43e0510254d96ee0b29cabd8038f5bcc",
+      ledger: 6433313,
     },
   ],
 } as const;

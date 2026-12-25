@@ -50,7 +50,7 @@ export default function JudasAttackLabView() {
             Live Protocol 30 BN254 &amp; Ed25519 Adversarial Suite
           </div>
           <h2 className="text-2xl font-bold text-white tracking-tight">
-            Adversarial Attack Lab (9/9 Live On-Chain Guards)
+            Adversarial Attack Lab (11/11 Live On-Chain Guards)
           </h2>
           <p className="text-sm text-slate-400 mt-1 max-w-2xl">
             Fires 2 live controls (Solvency + JudasMultisigAccount __check_auth Atomic Freeze) + 7 live adversarial exploits including SEP-40 Oracle Price Equivocation guards, BN254 stealth frontrun defense, and framing rejection.
@@ -63,7 +63,7 @@ export default function JudasAttackLabView() {
           className="px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-sm font-extrabold inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
         >
           <Play className={`w-4 h-4 ${running ? "animate-pulse" : ""}`} />
-          {running ? "Running 9 Live Simulations..." : "Run Live 9-Vector Attack Suite"}
+          {running ? "Running 9 Live Simulations..." : "Run Live 11-Vector Attack Suite"}
         </button>
       </div>
 
@@ -126,7 +126,7 @@ export default function JudasAttackLabView() {
         </div>
       ) : (
         <div className="judas-card p-8 text-center text-sm text-slate-400">
-          Click <strong className="text-white">Run Live 9-Vector Attack Suite</strong> to simulate 2 live controls (Solvency + JudasMultisigAccount Atomic Freeze) + 7 adversarial exploits against JudasVault v2.0 on Protocol 30 Testnet.
+          Click <strong className="text-white">Run Live 11-Vector Attack Suite</strong> to simulate 2 live controls (Solvency + JudasMultisigAccount Atomic Freeze) + 7 adversarial exploits against JudasVault v2.0 on Protocol 30 Testnet.
         </div>
       )}
     </div>

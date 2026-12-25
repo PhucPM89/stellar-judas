@@ -1,10 +1,10 @@
-# JUDAS v2.0 — SEP-40 Oracle Equivocation Defense, Native Anti-Collusion Multisig (`__check_auth`) & BN254 G1 Stealth Whistleblower Protocol on Stellar Protocol 30
+# JUDAS v3.0 — SEP-40 Oracle Equivocation Defense, Native Anti-Collusion Multisig (`__check_auth`) & BN254 G1 Stealth Whistleblower Protocol on Stellar Protocol 30
 
 **Live Production App:** [https://stellar-judas.vercel.app](https://stellar-judas.vercel.app)  
 **Keynote Demo Video:** [https://youtu.be/RjVtZexRVtY](https://youtu.be/RjVtZexRVtY)  
 **Live Protocol 30 Contracts:**
-- **JudasVault v2.0 (`28,856 B`, 17 fns):** [`CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR`](https://stellar.expert/explorer/testnet/contract/CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR)
-- **JudasMultisigAccount v2.0 (`6,391 B`, `CustomAccountInterface::__check_auth`, `MAX_SIGNERS=12`):** [`CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY`](https://stellar.expert/explorer/testnet/contract/CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY)
+- **JudasVault v2.0 (`28,856 B`, 17 fns):** [`CDFNGNTPKDOAEE4ME4J3WM5UTJBSVA333FEWOTPVXFRB5ROKHAYI2UEE`](https://stellar.expert/explorer/testnet/contract/CDFNGNTPKDOAEE4ME4J3WM5UTJBSVA333FEWOTPVXFRB5ROKHAYI2UEE)
+- **JudasMultisigAccount v2.0 (`6,391 B`, `CustomAccountInterface::__check_auth`, `MAX_SIGNERS=12`):** [`CBRCKKARRU3MAYMW4FEBESSNFTD5J6CG4IGFH5UBGS34PCLJHO2Z2KXL`](https://stellar.expert/explorer/testnet/contract/CBRCKKARRU3MAYMW4FEBESSNFTD5J6CG4IGFH5UBGS34PCLJHO2Z2KXL)
 
 ---
 
@@ -30,7 +30,7 @@
 ## Independent Clone & Verify (Zero Private Keys Required)
 
 ```bash
-# 1. Run all 24 Rust contract & adversarial tests across both crates (0 warnings)
+# 1. Run all 32 Rust contract & adversarial tests across both crates (0 warnings)
 cargo test --workspace
 
 # 2. Build both optimized Protocol 30 Soroban WASMs

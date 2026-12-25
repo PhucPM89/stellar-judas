@@ -601,3 +601,478 @@ fn test_22_v2_attack_forged_sep40_oracle_sig_traps_host() {
         &cid, &1, &asset, &ts, &10_000_000, &sig_a, &12_000_000, &bad_sig_b, &commit,
     );
 }
+
+// ============================================================================
+// JUDAS v3.0 TESTS — BN254-G1 SCHNORR RELAYED CLAIMS & YIELDBLOX OUTLIER KILLER
+// ============================================================================
+
+fn build_schnorr_claim_proof(
+    h: &Harness,
+    bounty_id: u64,
+    secret_raw: [u8; 32],
+    nonce_raw: [u8; 32],
+    recipient: &Address,
+    relayer: &Address,
+    relayer_fee: i128,
+) -> (BytesN<64>, BytesN<64>, BytesN<32>) {
+    let mut s_arr = secret_raw;
+    s_arr[0] &= 0x1F;
+    let mut k_arr = nonce_raw;
+    k_arr[0] &= 0x1F;
+
+    let s_bytes = BytesN::from_array(&h.env, &s_arr);
+    let k_bytes = BytesN::from_array(&h.env, &k_arr);
+
+    let stealth_pk = h.client.compute_schnorr_stealth_pk(&s_bytes);
+    let nonce_r = h.client.compute_schnorr_stealth_pk(&k_bytes);
+    let e_bytes = h.client.preview_schnorr_challenge(
+        &bounty_id,
+        recipient,
+        relayer,
+        &relayer_fee,
+        &stealth_pk,
+        &nonce_r,
+    );
+
+    let bn = h.env.crypto().bn254();
+    let s_fr = soroban_sdk::crypto::bn254::Bn254Fr::from_bytes(s_bytes);
+    let k_fr = soroban_sdk::crypto::bn254::Bn254Fr::from_bytes(k_bytes);
+    let e_fr = soroban_sdk::crypto::bn254::Bn254Fr::from_bytes(e_bytes);
+    let z_fr = bn.fr_add(&k_fr, &bn.fr_mul(&e_fr, &s_fr));
+    (stealth_pk, nonce_r, z_fr.to_bytes())
+}
+
+#[test]
+fn test_23_v3_bn254_schnorr_relayed_zero_trace_claim_succeeds() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let fresh_recipient = Address::generate(&h.env);
+    let public_relayer = Address::generate(&h.env);
+
+    // 1. Whistleblower locks ONLY stealth public key P = s * G1 (recipient NOT even chosen yet!)
+    let secret = [0x17u8; 32];
+    let mut s_masked = secret;
+    s_masked[0] &= 0x1F;
+    let stealth_pk = h
+        .client
+        .compute_schnorr_stealth_pk(&BytesN::from_array(&h.env, &s_masked));
+
+    let asset = String::from_str(&h.env, "XLM/USDC");
+    let ts: u64 = 1_766_610_000;
+    let msg_a = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &1_200_000);
+    let msg_b = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &5_800_000);
+    let sig_a = sign_bytes(&h.env, &h.signers[0].0, &msg_a);
+    let sig_b = sign_bytes(&h.env, &h.signers[0].0, &msg_b);
+
+    let bounty = h.client.betray_oracle_price_equivocation(
+        &cid, &0, &asset, &ts, &1_200_000, &sig_a, &5_800_000, &sig_b, &stealth_pk,
+    );
+    assert_eq!(bounty.whistleblower_reward, 80_000_000); // 8.0 XLM
+
+    // 2. Later, whistleblower signs Schnorr PoK off-chain binding fresh_recipient + public_relayer + 0.2 XLM fee
+    let relayer_fee: i128 = 2_000_000;
+    let (_, nonce_r, response_z) = build_schnorr_claim_proof(
+        &h,
+        bounty.id,
+        secret,
+        [0x42u8; 32],
+        &fresh_recipient,
+        &public_relayer,
+        relayer_fee,
+    );
+
+    let receipt = h.client.claim_bounty_schnorr_relayed(
+        &bounty.id,
+        &fresh_recipient,
+        &public_relayer,
+        &relayer_fee,
+        &nonce_r,
+        &response_z,
+    );
+    assert_eq!(receipt.recipient_payout, 78_000_000);
+    assert_eq!(receipt.relayer_fee, 2_000_000);
+    assert_eq!(h.token.balance(&fresh_recipient), 78_000_000);
+    assert_eq!(h.token.balance(&public_relayer), 2_000_000);
+
+    let stats = h.client.get_stats();
+    assert_eq!(stats.schnorr_claims_count, 1);
+    assert!(h.client.audit_solvency(&h.token_id).is_solvent);
+}
+
+#[test]
+fn test_24_v3_attack_mempool_frontrun_swap_recipient_or_relayer_rejected() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let honest_recipient = Address::generate(&h.env);
+    let honest_relayer = Address::generate(&h.env);
+    let mev_attacker = Address::generate(&h.env);
+
+    let secret = [0x19u8; 32];
+    let mut s_masked = secret;
+    s_masked[0] &= 0x1F;
+    let stealth_pk = h
+        .client
+        .compute_schnorr_stealth_pk(&BytesN::from_array(&h.env, &s_masked));
+
+    let asset = String::from_str(&h.env, "BLND/USDC");
+    let ts: u64 = 1_766_610_100;
+    let msg_a = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &2_000_000);
+    let msg_b = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &9_000_000);
+    let sig_a = sign_bytes(&h.env, &h.signers[1].0, &msg_a);
+    let sig_b = sign_bytes(&h.env, &h.signers[1].0, &msg_b);
+
+    let bounty = h.client.betray_oracle_price_equivocation(
+        &cid, &1, &asset, &ts, &2_000_000, &sig_a, &9_000_000, &sig_b, &stealth_pk,
+    );
+
+    let relayer_fee: i128 = 1_000_000;
+    let (_, nonce_r, response_z) = build_schnorr_claim_proof(
+        &h,
+        bounty.id,
+        secret,
+        [0x55u8; 32],
+        &honest_recipient,
+        &honest_relayer,
+        relayer_fee,
+    );
+
+    // Attack A: MEV bot intercepts (nonce_r, response_z) in mempool and substitutes recipient!
+    let res_swap_rec = h.client.try_claim_bounty_schnorr_relayed(
+        &bounty.id,
+        &mev_attacker,
+        &honest_relayer,
+        &relayer_fee,
+        &nonce_r,
+        &response_z,
+    );
+    assert_eq!(res_swap_rec, Err(Ok(JudasError::InvalidSchnorrProof)));
+
+    // Attack B: MEV bot substitutes relayer to steal relayer_fee!
+    let res_swap_rel = h.client.try_claim_bounty_schnorr_relayed(
+        &bounty.id,
+        &honest_recipient,
+        &mev_attacker,
+        &relayer_fee,
+        &nonce_r,
+        &response_z,
+    );
+    assert_eq!(res_swap_rel, Err(Ok(JudasError::InvalidSchnorrProof)));
+
+    // Attack C: Relayer inflates its own fee!
+    let res_bump_fee = h.client.try_claim_bounty_schnorr_relayed(
+        &bounty.id,
+        &honest_recipient,
+        &honest_relayer,
+        &(relayer_fee + 1),
+        &nonce_r,
+        &response_z,
+    );
+    assert_eq!(res_bump_fee, Err(Ok(JudasError::InvalidSchnorrProof)));
+
+    // Honest claim still succeeds cleanly afterward
+    let ok_rec = h.client.claim_bounty_schnorr_relayed(
+        &bounty.id,
+        &honest_recipient,
+        &honest_relayer,
+        &relayer_fee,
+        &nonce_r,
+        &response_z,
+    );
+    assert_eq!(ok_rec.recipient_payout, 79_000_000);
+}
+
+#[test]
+fn test_25_v3_attack_schnorr_replay_invalid_fee_and_non_canonical_z_rejected() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let recipient = Address::generate(&h.env);
+    let relayer = Address::generate(&h.env);
+
+    let secret = [0x11u8; 32];
+    let mut s_masked = secret;
+    s_masked[0] &= 0x1F;
+    let stealth_pk = h
+        .client
+        .compute_schnorr_stealth_pk(&BytesN::from_array(&h.env, &s_masked));
+
+    let asset = String::from_str(&h.env, "XLM/USDC");
+    let ts: u64 = 1_766_610_200;
+    let msg_a = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &1_000_000);
+    let msg_b = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &2_000_000);
+    let sig_a = sign_bytes(&h.env, &h.signers[0].0, &msg_a);
+    let sig_b = sign_bytes(&h.env, &h.signers[0].0, &msg_b);
+    let bounty = h.client.betray_oracle_price_equivocation(
+        &cid, &0, &asset, &ts, &1_000_000, &sig_a, &2_000_000, &sig_b, &stealth_pk,
+    );
+
+    let (_, nonce_r, response_z) = build_schnorr_claim_proof(
+        &h,
+        bounty.id,
+        secret,
+        [0x33u8; 32],
+        &recipient,
+        &relayer,
+        1_000_000,
+    );
+
+    // Invalid relayer fee (>= payout or negative)
+    assert_eq!(
+        h.client.try_claim_bounty_schnorr_relayed(
+            &bounty.id,
+            &recipient,
+            &relayer,
+            &bounty.whistleblower_reward,
+            &nonce_r,
+            &response_z,
+        ),
+        Err(Ok(JudasError::InvalidRelayerFee))
+    );
+    assert_eq!(
+        h.client.try_claim_bounty_schnorr_relayed(
+            &bounty.id,
+            &recipient,
+            &relayer,
+            &-1,
+            &nonce_r,
+            &response_z,
+        ),
+        Err(Ok(JudasError::InvalidRelayerFee))
+    );
+    // Non-canonical response_z (>= BN254 r)
+    assert_eq!(
+        h.client.try_claim_bounty_schnorr_relayed(
+            &bounty.id,
+            &recipient,
+            &relayer,
+            &1_000_000,
+            &nonce_r,
+            &BytesN::from_array(&h.env, &[0xFFu8; 32]),
+        ),
+        Err(Ok(JudasError::InvalidSchnorrProof))
+    );
+
+    // Valid claim once, then replay MUST fail
+    h.client.claim_bounty_schnorr_relayed(
+        &bounty.id, &recipient, &relayer, &1_000_000, &nonce_r, &response_z,
+    );
+    assert_eq!(
+        h.client.try_claim_bounty_schnorr_relayed(
+            &bounty.id, &recipient, &relayer, &1_000_000, &nonce_r, &response_z,
+        ),
+        Err(Ok(JudasError::BountyAlreadyClaimed))
+    );
+}
+
+#[test]
+fn test_26_v3_honest_sep40_ewma_oracle_updates_and_safe_price_getter() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let asset = String::from_str(&h.env, "BLND/USDC");
+
+    // Guardian configures guard: anchor = $0.10 (1_000_000), max deviation = 15% (1500 bps)
+    let g0 = h
+        .client
+        .configure_oracle_guard(&h.guardian, &cid, &asset, &1_000_000, &1_500);
+    assert_eq!(g0.anchor_price, 1_000_000);
+    assert!(!g0.circuit_breaker_tripped);
+    assert_eq!(h.client.get_safe_oracle_price(&cid, &asset), 1_000_000);
+
+    // Legitimate 2-of-3 quorum submits +10% move ($0.11 = 1_100_000) -> within 15% bound
+    let ts: u64 = 1_766_610_500;
+    let msg = h
+        .client
+        .preview_sep40_oracle_price(&cid, &asset, &ts, &1_100_000);
+    let mut sigs = Vec::new(&h.env);
+    sigs.push_back(CollusionSig {
+        signer_index: 0,
+        signature: sign_bytes(&h.env, &h.signers[0].0, &msg),
+    });
+    sigs.push_back(CollusionSig {
+        signer_index: 2,
+        signature: sign_bytes(&h.env, &h.signers[2].0, &msg),
+    });
+    let g1 = h
+        .client
+        .submit_honest_oracle_price(&cid, &asset, &ts, &1_100_000, &sigs);
+    // EWMA: (3 * 1_000_000 + 1_100_000) / 4 = 1_025_000
+    assert_eq!(g1.anchor_price, 1_025_000);
+    assert_eq!(g1.last_price, 1_100_000);
+    assert_eq!(g1.updates_count, 1);
+    assert_eq!(h.client.get_safe_oracle_price(&cid, &asset), 1_100_000);
+}
+
+#[test]
+fn test_27_v3_yieldblox_single_price_outlier_slashes_trips_cb_and_pays_schnorr() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let asset = String::from_str(&h.env, "BLND/USDC");
+    let fresh_recipient = Address::generate(&h.env);
+    let relayer = Address::generate(&h.env);
+
+    // Anchor = $0.10 (1_000_000), max_deviation = 15% (1500 bps)
+    h.client
+        .configure_oracle_guard(&h.guardian, &cid, &asset, &1_000_000, &1_500);
+
+    // YieldBlox-style exploit: compromised oracle signer 2 signs ONE SINGLE 100x fake price ($10.00 = 100_000_000)
+    // ZERO equivocation needed!
+    let ts: u64 = 1_766_610_600;
+    let fake_price: i128 = 100_000_000;
+    let msg = h
+        .client
+        .preview_sep40_oracle_price(&cid, &asset, &ts, &fake_price);
+    let bad_sig = sign_bytes(&h.env, &h.signers[2].0, &msg);
+
+    let secret = [0x1bu8; 32];
+    let mut s_masked = secret;
+    s_masked[0] &= 0x1F;
+    let stealth_pk = h
+        .client
+        .compute_schnorr_stealth_pk(&BytesN::from_array(&h.env, &s_masked));
+
+    let bounty = h.client.betray_oracle_outlier(
+        &cid,
+        &2,
+        &asset,
+        &ts,
+        &fake_price,
+        &bad_sig,
+        &stealth_pk,
+    );
+    assert_eq!(bounty.betrayal_kind, 4);
+    assert_eq!(bounty.total_slashed_stroops, 100_000_000);
+    assert_eq!(bounty.whistleblower_reward, 80_000_000);
+    // Committee immediately frozen AND circuit breaker tripped -> DeFi consumer fails closed!
+    assert!(h.client.is_committee_frozen(&cid));
+    assert!(h.client.get_oracle_guard(&cid, &asset).circuit_breaker_tripped);
+    assert_eq!(
+        h.client.try_get_safe_oracle_price(&cid, &asset),
+        Err(Ok(JudasError::CommitteeFrozen))
+    );
+
+    // Anonymous whistleblower claims via Relayer-Sponsored BN254-G1 Schnorr proof
+    let (_, nonce_r, response_z) = build_schnorr_claim_proof(
+        &h,
+        bounty.id,
+        secret,
+        [0x77u8; 32],
+        &fresh_recipient,
+        &relayer,
+        1_500_000,
+    );
+    let rec = h.client.claim_bounty_schnorr_relayed(
+        &bounty.id, &fresh_recipient, &relayer, &1_500_000, &nonce_r, &response_z,
+    );
+    assert_eq!(rec.recipient_payout, 78_500_000);
+    assert_eq!(h.client.get_stats().outlier_slashes_count, 1);
+    assert!(h.client.audit_solvency(&h.token_id).is_solvent);
+}
+
+#[test]
+fn test_28_v3_attack_honest_in_bounds_price_cannot_be_falsely_slashed() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let asset = String::from_str(&h.env, "XLM/USDC");
+    h.client
+        .configure_oracle_guard(&h.guardian, &cid, &asset, &1_000_000, &1_500);
+
+    // Honest +5% price (1_050_000) MUST NOT be slashable!
+    let ts: u64 = 1_766_610_700;
+    let msg = h
+        .client
+        .preview_sep40_oracle_price(&cid, &asset, &ts, &1_050_000);
+    let sig = sign_bytes(&h.env, &h.signers[0].0, &msg);
+    let pk = h
+        .client
+        .compute_schnorr_stealth_pk(&BytesN::from_array(&h.env, &[0x12u8; 32]));
+    let res = h
+        .client
+        .try_betray_oracle_outlier(&cid, &0, &asset, &ts, &1_050_000, &sig, &pk);
+    assert_eq!(res, Err(Ok(JudasError::PriceWithinSafeBounds)));
+    assert!(!h.client.is_committee_frozen(&cid));
+}
+
+#[test]
+fn test_29_v3_attack_quorum_cannot_push_manipulated_price_past_circuit_breaker() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let asset = String::from_str(&h.env, "BLND/USDC");
+    h.client
+        .configure_oracle_guard(&h.guardian, &cid, &asset, &1_000_000, &1_000); // 10% max
+
+    // Even a bribed 2-of-3 quorum trying to push +50% (1_500_000) is blocked by circuit breaker!
+    let ts: u64 = 1_766_610_800;
+    let msg = h
+        .client
+        .preview_sep40_oracle_price(&cid, &asset, &ts, &1_500_000);
+    let mut sigs = Vec::new(&h.env);
+    sigs.push_back(CollusionSig {
+        signer_index: 0,
+        signature: sign_bytes(&h.env, &h.signers[0].0, &msg),
+    });
+    sigs.push_back(CollusionSig {
+        signer_index: 1,
+        signature: sign_bytes(&h.env, &h.signers[1].0, &msg),
+    });
+    let res = h
+        .client
+        .try_submit_honest_oracle_price(&cid, &asset, &ts, &1_500_000, &sigs);
+    assert_eq!(res, Err(Ok(JudasError::OracleCircuitBreakerTripped)));
+}
+
+#[test]
+fn test_30_v3_attack_non_guardian_guard_config_and_stale_timestamp_rejected() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let attacker = Address::generate(&h.env);
+    let asset = String::from_str(&h.env, "XLM/USDC");
+
+    // Non-guardian rejected
+    assert_eq!(
+        h.client
+            .try_configure_oracle_guard(&attacker, &cid, &asset, &1_000_000, &1_500),
+        Err(Ok(JudasError::InvalidOracleGuardConfig))
+    );
+    // Out-of-range deviation bps rejected
+    assert_eq!(
+        h.client
+            .try_configure_oracle_guard(&h.guardian, &cid, &asset, &1_000_000, &50),
+        Err(Ok(JudasError::InvalidOracleGuardConfig))
+    );
+    // Valid config, then stale timestamp update rejected
+    h.client
+        .configure_oracle_guard(&h.guardian, &cid, &asset, &1_000_000, &1_500);
+    let ts1: u64 = 1_766_620_000;
+    let msg1 = h
+        .client
+        .preview_sep40_oracle_price(&cid, &asset, &ts1, &1_050_000);
+    let mut sigs1 = Vec::new(&h.env);
+    sigs1.push_back(CollusionSig {
+        signer_index: 0,
+        signature: sign_bytes(&h.env, &h.signers[0].0, &msg1),
+    });
+    sigs1.push_back(CollusionSig {
+        signer_index: 1,
+        signature: sign_bytes(&h.env, &h.signers[1].0, &msg1),
+    });
+    h.client
+        .submit_honest_oracle_price(&cid, &asset, &ts1, &1_050_000, &sigs1);
+
+    // Replay older timestamp ts1 - 10 MUST fail
+    let msg_stale = h
+        .client
+        .preview_sep40_oracle_price(&cid, &asset, &(ts1 - 10), &1_050_000);
+    let mut sigs_stale = Vec::new(&h.env);
+    sigs_stale.push_back(CollusionSig {
+        signer_index: 0,
+        signature: sign_bytes(&h.env, &h.signers[0].0, &msg_stale),
+    });
+    sigs_stale.push_back(CollusionSig {
+        signer_index: 1,
+        signature: sign_bytes(&h.env, &h.signers[1].0, &msg_stale),
+    });
+    assert_eq!(
+        h.client
+            .try_submit_honest_oracle_price(&cid, &asset, &(ts1 - 10), &1_050_000, &sigs_stale),
+        Err(Ok(JudasError::StaleOracleTimestamp))
+    );
+}
