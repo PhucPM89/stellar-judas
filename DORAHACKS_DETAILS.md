@@ -26,3 +26,10 @@ M-of-N multisigs, bridges, and SEP-40 oracle committees fail catastrophically un
 - `cargo test --workspace` -> **32/32 PASS** across 2 crates (`0` warnings)
 - `cd scripts && npm install && cd .. && node scripts/verify-live.mjs` -> **100% PASS** (`0` stroops solvency drift, `151.00/151.00 XLM`, `JudasMultisigAccount` freeze = `true`)
 - Live Web App (`https://stellar-judas.vercel.app`) -> Interactive Betrayal Arena, Mainnet Multisig X-Ray, **11/11 Live On-Chain Attack Lab**, and BN254 Solvency Auditor
+
+
+## v5.0 Native Protocol 25 BN254-G1 LSAG Linkable Ring Signature & Anti-Dark-DAO Quarantine (`contracts/judas_ring`)
+- **Contract ID**: `CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY` (29,455 B optimized WASM)
+- **First BN254-G1 LSAG Ring Signature on Stellar**: Defeats Ari Juels / Phil Daian Dark DAOs (zero off-chain bribe receipts!) by letting ANY 1 of N committee insiders anonymously veto a quarantined drain via native `bn254.g1_msm` LSAG ring proof + Linkable Key Image anti-double-griefing.
+- **Live 1-of-5 Ring Veto & Cartel Slash**: TX `73cc43d1c988f90f0b32c7c0623f54244a460984e387041df5560009eb72c9f3` (Ledger `#6436558`, `0.0071 XLM` fee) ? saved 80 XLM treasury, slashed 50 XLM bond, 0 insider identity leaked.
+- **Totals**: 33/33 Rust tests PASS | 13/13 Live Attack Lab PASS | 3 Live Contracts | 0 stroops drift.

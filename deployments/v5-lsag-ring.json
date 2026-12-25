@@ -1,0 +1,39 @@
+{
+  "version": "5.0.0",
+  "deployedAt": "2026-12-25T13:47:33.352Z",
+  "contractId": "CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY",
+  "wasmSizeBytes": 29455,
+  "ringSize": 5,
+  "keyImageHex": "01ac6283adb27ffd97251596500727bb23498e7d5b9ce98ed8e5729426aae4f200ed5b4a03f51af456e67030160d2032336d4546564417da9312f9425f7bd9b0",
+  "txs": {
+    "deploy": {
+      "hash": "d198c3ddb821c3142e6f39b72dd5d9d96bde99926d0c452a5dc39d1997a914b3",
+      "ledger": 6436555
+    },
+    "createCommittee": {
+      "hash": "f9d8e0d6c3b550296e9e44c01f564d1e5ee1e226b66e61b5c4c550c76460d817",
+      "ledger": 6436556
+    },
+    "proposeDarkDaoSpend": {
+      "hash": "b8cfc9fa7304d447db70c04f3ea164f8b1e390ba738fb2376f6a2ea98277b14b",
+      "ledger": 6436557
+    },
+    "lsagRingVetoAndSlash": {
+      "hash": "73cc43d1c988f90f0b32c7c0623f54244a460984e387041df5560009eb72c9f3",
+      "ledger": 6436558,
+      "minResourceFee": "71768"
+    }
+  },
+  "stats": {
+    "committeeCount": 1,
+    "proposalCount": 1,
+    "lsagVetoesExecuted": 1,
+    "totalTreasurySavedStroops": "80000000",
+    "totalCartelSlashedStroops": "50000000"
+  },
+  "solvency": {
+    "live": "100000000",
+    "accounted": "100000000",
+    "isSolvent": true
+  }
+}

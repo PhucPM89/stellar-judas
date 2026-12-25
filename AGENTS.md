@@ -38,3 +38,5 @@ npm run dev
 ## Notes
 - `.secrets.local.json` is gitignored; `scripts/deploy-live.mjs` auto-generates and Friendbot-funds fresh Testnet accounts if absent.
 - All deployed Protocol 30 contract IDs and verifiable proof TX hashes are recorded in `deployments/testnet.json` and `web/src/lib/deployment.ts`.
+
+- v5.0 `JudasLsagRing` (`contracts/judas_ring`): `CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY` (Live 1-of-5 BN254-G1 LSAG Ring Veto TX `73cc43d1...`).

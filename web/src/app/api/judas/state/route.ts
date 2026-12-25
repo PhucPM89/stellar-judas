@@ -41,7 +41,8 @@ export async function GET() {
     const acctId = DEPLOYMENT.multisigAccount.contractId;
     const sourceAcc = await server.getAccount(DEPLOYMENT.guardianAddress);
 
-    const [stats, sol, acctFrozen, instab, oracleGuardRaw] = await Promise.all([
+    const lsagRingId = "CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY";
+    const [stats, sol, acctFrozen, instab, oracleGuardRaw, lsagStats] = await Promise.all([
       simRead(cid, "get_stats", [], sourceAcc),
       simRead(cid, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
       simRead(acctId, "check_live_freeze", [], sourceAcc),
@@ -57,6 +58,7 @@ export async function GET() {
         [nativeToScVal(3n, { type: "u64" }), nativeToScVal("BLND/USDC", { type: "string" })],
         sourceAcc
       ).catch(() => null),
+      simRead(lsagRingId, "get_stats", [], sourceAcc).catch(() => null),
     ]);
 
     const cCount = Number(stats.committee_count || 0);
@@ -170,6 +172,16 @@ export async function GET() {
         accountedXlm: Number(sol.total_accounted || 0) / 1e7,
         isSolvent: Boolean(sol.is_solvent),
       },
+      lsagRingV5: lsagStats
+        ? {
+            contractId: lsagRingId,
+            committeeCount: Number(lsagStats.committee_count || 0),
+            proposalCount: Number(lsagStats.proposal_count || 0),
+            lsagVetoesExecuted: Number(lsagStats.lsag_vetoes_executed || 0),
+            totalTreasurySavedXlm: Number(lsagStats.total_treasury_saved || 0) / 1e7,
+            totalCartelSlashedXlm: Number(lsagStats.total_cartel_slashed || 0) / 1e7,
+          }
+        : null,
       committees,
       bounties,
       proofTxs: DEPLOYMENT.proofTxs,

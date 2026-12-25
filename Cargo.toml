@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "contracts/judas_vault",
   "contracts/judas_account",
+  "contracts/judas_ring",
 ]
 
 [workspace.dependencies]

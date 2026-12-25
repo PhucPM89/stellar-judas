@@ -1,0 +1,16 @@
+[package]
+name = "judas_ring"
+version = "5.0.0"
+edition = "2021"
+license = "MIT"
+description = "JUDAS v5.0 — Native Protocol 25 BN254-G1 Linkable Spontaneous Anonymous Group (LSAG) Ring Signature Whistleblower + Anti-Dark-DAO Spend Quarantine"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

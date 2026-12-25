@@ -308,6 +308,22 @@ export async function POST() {
       });
     }
 
+    // 13. Exploit #10 (v5.0): Replay Already-Vetoed Dark-DAO Proposal #1 on BN254-G1 LSAG Ring Vault
+    {
+      const lsagId = "CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY";
+      const sim = await simCall(lsagId, "execute_clean_spend", [u64(1)], sourceAcc);
+      const err = errStr(sim);
+      results.push({
+        id: "v5-dark-dao-lsag-vetoed-spend-blocked",
+        title: "Exploit #10 (v5.0): Dark DAO Attempts to Execute Quarantined Drain #1 After 1-of-5 BN254-G1 LSAG Ring Veto",
+        category: "EXPLOIT",
+        expected: "Reject with RingError::ProposalAlreadyResolved (#5)",
+        passed: !rpc.Api.isSimulationSuccess(sim) && err.includes("#5"),
+        detail: "1-of-5 BN254-G1 LSAG Linkable Ring Signature anonymously vetoed the 80 XLM Dark-DAO drain & slashed 50 XLM cartel bond (TX 73cc43d1…) with zero insider identity leak.",
+        errorCode: err,
+      });
+    }
+
     return NextResponse.json({
       network: DEPLOYMENT.network,
       contractId: cid,
