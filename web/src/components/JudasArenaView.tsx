@@ -33,10 +33,20 @@ export interface JudasStatePayload {
     defectionDominates: boolean;
     leverageRatio: number;
   };
+  oracleGuard?: {
+    committeeId: number;
+    assetPair: string;
+    ewmaPrice: string;
+    maxDeviationBps: number;
+    circuitBroken: boolean;
+    lastUpdateLedger: number;
+  } | null;
   stats: {
     committeeCount: number;
     betrayalCount: number;
     oracleSlashesCount?: number;
+    outlierSlashesCount?: number;
+    schnorrClaimsCount?: number;
     claimedBountyCount: number;
     totalSlashedXlm: number;
     totalBountiesPaidXlm: number;

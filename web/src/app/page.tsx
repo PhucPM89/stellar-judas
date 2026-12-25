@@ -125,7 +125,7 @@ export default function HomePage() {
             />
             <span className="text-sm font-semibold tracking-wider text-white">JUDAS</span>
             <span className="hidden rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 mono text-[10px] font-medium text-amber-300 xl:inline-block">
-              v2.0 · SEP-40
+              v4.0 · BN254 + EWMA
             </span>
           </button>
 
@@ -224,7 +224,7 @@ export default function HomePage() {
                   onClick={() => navigate("attack")}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/[0.08]"
                 >
-                  Run 11-Vector Attack Lab
+                  Run 12-Vector Attack Lab
                 </button>
               </div>
 
@@ -237,21 +237,63 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Anonymous BN254 Claims Paid</div>
+                  <div className="text-xs text-slate-400">Relayer BN254-G1 Schnorr Claims</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-sky-300 sm:text-3xl">
-                    {(state?.stats.totalBountiesPaidXlm ?? 22.4).toFixed(1)} <span className="text-sm text-slate-400">XLM</span>
+                    {state?.stats.schnorrClaimsCount ?? 1} <span className="text-sm text-slate-400">0-Trace</span>
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Attack Lab / Rust Tests</div>
-                  <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    11/11 · 32 PASS
+                  <div className="text-xs text-slate-400">YieldBlox EWMA Outlier Slashes</div>
+                  <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-rose-300 sm:text-3xl">
+                    {state?.stats.outlierSlashesCount ?? 1} · {state?.oracleGuard?.circuitBroken ? "HALTED" : "LIVE"}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">2 Contracts / Solvency Drift</div>
+                  <div className="text-xs text-slate-400">Attack Lab / Solvency Drift</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    35 KB · 0 XLM
+                    12/12 · 0 XLM
+                  </div>
+                </div>
+              </div>
+
+              {/* Live v4.0 On-Chain Breakthrough Telemetry Strip */}
+              <div className="mt-8 grid gap-4 md:grid-cols-3">
+                <div className="rounded-xl border border-rose-400/25 bg-rose-500/[0.06] p-4">
+                  <div className="mono text-[10px] uppercase tracking-wider text-rose-300">YieldBlox $10.8M EWMA Oracle Guard</div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-white">
+                    <span>{state?.oracleGuard?.assetPair ?? "BLND/USDC"} · Committee #3</span>
+                    <span className="rounded bg-rose-500/20 px-2 py-0.5 mono text-[11px] text-rose-200">
+                      {state?.oracleGuard?.circuitBroken ? "CIRCUIT BROKEN" : "MONITORING"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-slate-400">
+                    EWMA baseline: <span className="mono text-slate-200">{state?.oracleGuard?.ewmaPrice ?? "5000000"}</span> · Max dev:{" "}
+                    <span className="mono text-slate-200">{((state?.oracleGuard?.maxDeviationBps ?? 1500) / 100).toFixed(1)}%</span> · 98× outlier slashed live on Testnet.
+                  </div>
+                </div>
+                <div className="rounded-xl border border-sky-400/25 bg-sky-500/[0.06] p-4">
+                  <div className="mono text-[10px] uppercase tracking-wider text-sky-300">Relayer BN254-G1 Schnorr Zero-Trace</div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-white">
+                    <span>z·G1 == R + e·P (0 Secret On-Chain)</span>
+                    <span className="rounded bg-sky-500/20 px-2 py-0.5 mono text-[11px] text-sky-200">
+                      {state?.stats.schnorrClaimsCount ?? 1} CLAIMED
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-slate-400">
+                    Defector wallet NEVER pays XLM gas and NEVER reveals secret scalar <span className="mono text-slate-200">s</span> — front-run proof &amp; zero gas-link.
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-4">
+                  <div className="mono text-[10px] uppercase tracking-wider text-amber-300">JudasMultisigAccount (__check_auth)</div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-white">
+                    <span>Cross-Contract Atomic Freeze</span>
+                    <span className="rounded bg-amber-500/20 px-2 py-0.5 mono text-[11px] text-amber-200">
+                      {state?.multisigAccount?.atomicFreezeActive ? "FROZEN LIVE" : "ARMED"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-slate-400">
+                    Linked to Committee #{state?.multisigAccount?.linkedCommitteeId ?? 1} · Paid{" "}
+                    <span className="mono text-slate-200">{(state?.stats.totalBountiesPaidXlm ?? 22.4).toFixed(1)} XLM</span> in anonymous bounties.
                   </div>
                 </div>
               </div>

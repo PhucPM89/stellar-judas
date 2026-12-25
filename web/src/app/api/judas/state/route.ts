@@ -41,7 +41,7 @@ export async function GET() {
     const acctId = DEPLOYMENT.multisigAccount.contractId;
     const sourceAcc = await server.getAccount(DEPLOYMENT.guardianAddress);
 
-    const [stats, sol, acctFrozen, instab] = await Promise.all([
+    const [stats, sol, acctFrozen, instab, oracleGuardRaw] = await Promise.all([
       simRead(cid, "get_stats", [], sourceAcc),
       simRead(cid, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
       simRead(acctId, "check_live_freeze", [], sourceAcc),
@@ -51,6 +51,12 @@ export async function GET() {
         [nativeToScVal(3n, { type: "u64" }), nativeToScVal(60_000_000n, { type: "i128" })],
         sourceAcc
       ),
+      simRead(
+        cid,
+        "get_oracle_guard",
+        [nativeToScVal(3n, { type: "u64" }), nativeToScVal("BLND/USDC", { type: "string" })],
+        sourceAcc
+      ).catch(() => null),
     ]);
 
     const cCount = Number(stats.committee_count || 0);
@@ -102,6 +108,8 @@ export async function GET() {
                 ? "Bribe Conspiracy"
                 : k === 3
                 ? "SEP-40 Oracle Price Equivocation"
+                : k === 4
+                ? "YieldBlox EWMA Price Outlier"
                 : "Double-Sign Equivocation",
             slashedSignersCount: Number(b.slashed_signers_count),
             totalSlashedXlm: Number(b.total_slashed_stroops) / 1e7,
@@ -134,10 +142,24 @@ export async function GET() {
         defectionDominates: Boolean(instab.defection_dominates),
         leverageRatio: Number(instab.leverage_bps) / 10000,
       },
+      oracleGuard: oracleGuardRaw
+        ? {
+            committeeId: Number(oracleGuardRaw.committee_id || 3),
+            assetPair: String(oracleGuardRaw.asset_code || "BLND/USDC"),
+            ewmaPrice: String(oracleGuardRaw.anchor_price ?? "0"),
+            lastPrice: String(oracleGuardRaw.last_price ?? "0"),
+            maxDeviationBps: Number(oracleGuardRaw.max_deviation_bps || 0),
+            circuitBroken: Boolean(oracleGuardRaw.circuit_breaker_tripped),
+            updatesCount: Number(oracleGuardRaw.updates_count || 0),
+            lastUpdateLedger: Number(oracleGuardRaw.last_timestamp || 0),
+          }
+        : null,
       stats: {
         committeeCount: cCount,
         betrayalCount: bCount,
         oracleSlashesCount: Number(stats.oracle_slashes_count || 0),
+        outlierSlashesCount: Number(stats.outlier_slashes_count || 0),
+        schnorrClaimsCount: Number(stats.schnorr_claims_count || 0),
         claimedBountyCount: Number(stats.claimed_bounty_count || 0),
         totalSlashedXlm: Number(stats.total_slashed_stroops || 0) / 1e7,
         totalBountiesPaidXlm: Number(stats.total_bounties_paid || 0) / 1e7,

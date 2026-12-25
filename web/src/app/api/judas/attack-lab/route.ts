@@ -294,6 +294,20 @@ export async function POST() {
       });
     }
 
+    // 12. Control #2 (v4.0): Verify JudasMultisigAccount (__check_auth) Cross-Contract Atomic Freeze Is Live
+    {
+      const sim = await simCall(DEPLOYMENT.multisigAccount.contractId, "check_live_freeze", [], sourceAcc);
+      const val = rpc.Api.isSimulationSuccess(sim) && sim.result ? scValToNative(sim.result.retval) : null;
+      results.push({
+        id: "v4-multisig-account-atomic-freeze-live",
+        title: "Control #2 (v4.0): JudasMultisigAccount (__check_auth) Cross-Contract Atomic Freeze Active",
+        category: "CONTROL",
+        expected: "Return live boolean atomic_freeze == true via read-only cross-contract query to JudasVault",
+        passed: rpc.Api.isSimulationSuccess(sim) && val === true,
+        detail: `JudasMultisigAccount (${DEPLOYMENT.multisigAccount.contractId.slice(0, 10)}…) autonomously enforces Committee #1 betrayal freeze inside native __check_auth.`,
+      });
+    }
+
     return NextResponse.json({
       network: DEPLOYMENT.network,
       contractId: cid,
