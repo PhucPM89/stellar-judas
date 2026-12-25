@@ -1,7 +1,7 @@
 # JUDAS v3.0 — Zero-Trace BN254-G1 Schnorr Relayer Stealth Bounties, YieldBlox EWMA Outlier Circuit-Breaker & Native Anti-Collusion Multisig on Stellar Protocol 30
 
 **Live Production App:** https://stellar-judas.vercel.app  
-**Demo Video:** https://youtu.be/RjVtZexRVtY  
+**Demo Video:** https://youtu.be/AB4Xksg4Skg  
 **GitHub Repository:** https://github.com/PhucPM89/stellar-judas  
 **Live Protocol 30 Contracts:**
 - `JudasVault v3.0` (`40,931 B` WASM · 25 fns): `CDFNGNTPKDOAEE4ME4J3WM5UTJBSVA333FEWOTPVXFRB5ROKHAYI2UEE`

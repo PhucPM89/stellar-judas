@@ -40,3 +40,4 @@ npm run dev
 - All deployed Protocol 30 contract IDs and verifiable proof TX hashes are recorded in `deployments/testnet.json` and `web/src/lib/deployment.ts`.
 
 - v5.0 `JudasLsagRing` (`contracts/judas_ring`): `CDDVKI354ITMYFQTWUPFP3Y4P6ALOHT6M5SZJ5LQYDG3PLDIEUOA446W` (Live 1-of-5 BN254-G1 LSAG Ring Veto TX `73cc43d1...`).
+- **Verified v5.0 Totals**: 33/33 Rust tests PASS (`30` `judas_vault` + `2` `judas_account` + `1` `judas_ring`) | 13/13 Live Attack Lab PASS | 0 stroops solvency drift | Demo Video: https://youtu.be/AB4Xksg4Skg
