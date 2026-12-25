@@ -310,7 +310,7 @@ export async function POST() {
 
     // 13. Exploit #10 (v5.0): Replay Already-Vetoed Dark-DAO Proposal #1 on BN254-G1 LSAG Ring Vault
     {
-      const lsagId = "CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY";
+      const lsagId = "CDDVKI354ITMYFQTWUPFP3Y4P6ALOHT6M5SZJ5LQYDG3PLDIEUOA446W";
       const sim = await simCall(lsagId, "execute_clean_spend", [u64(1)], sourceAcc);
       const err = errStr(sim);
       results.push({

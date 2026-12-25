@@ -77,8 +77,8 @@ function hashPkToG1(pk64) {
   const hFr = hashToFr(Buffer.concat([Buffer.from("JUDAS:V5:LSAG:HP:"), pk64]));
   return g1Mul(H_NUMS, hFr);
 }
-function lsagChallenge(ringHash, msgBuf, lPt, rPt) {
-  return hashToFr(Buffer.concat([Buffer.from("JUDAS:V5:LSAG:CHAL:"), ringHash, msgBuf, ptTo64(lPt), ptTo64(rPt)]));
+function lsagChallenge(ringHash, keyImage64, msgBuf, lPt, rPt) {
+  return hashToFr(Buffer.concat([Buffer.from("JUDAS:V51:LSAG:CHAL:"), ringHash, keyImage64, msgBuf, ptTo64(lPt), ptTo64(rPt)]));
 }
 
 function signLsagRing(ringPts, signerIdx, signerSk, msgBuf) {
@@ -87,6 +87,7 @@ function signLsagRing(ringPts, signerIdx, signerSk, msgBuf) {
   const ringHash = sha256(Buffer.concat([Buffer.from("JUDAS:V5:LSAG:RING:"), ...ringPks64]));
   const hpSigner = hashPkToG1(ringPks64[signerIdx]);
   const keyImage = g1Mul(hpSigner, signerSk);
+  const keyImage64 = ptTo64(keyImage);
 
   const alpha = hashToFr(crypto.randomBytes(32));
   const lPi = g1Mul(G1, alpha);
@@ -95,7 +96,7 @@ function signLsagRing(ringPts, signerIdx, signerSk, msgBuf) {
   const c = new Array(n);
   const s = new Array(n);
   let cur = (signerIdx + 1) % n;
-  c[cur] = lsagChallenge(ringHash, msgBuf, lPi, rPi);
+  c[cur] = lsagChallenge(ringHash, keyImage64, msgBuf, lPi, rPi);
 
   while (cur !== signerIdx) {
     s[cur] = hashToFr(crypto.randomBytes(32));
@@ -103,11 +104,11 @@ function signLsagRing(ringPts, signerIdx, signerSk, msgBuf) {
     const lI = g1Add(g1Mul(G1, s[cur]), g1Mul(ringPts[cur], c[cur]));
     const rI = g1Add(g1Mul(hpCur, s[cur]), g1Mul(keyImage, c[cur]));
     const nxt = (cur + 1) % n;
-    c[nxt] = lsagChallenge(ringHash, msgBuf, lI, rI);
+    c[nxt] = lsagChallenge(ringHash, keyImage64, msgBuf, lI, rI);
     cur = nxt;
   }
   s[signerIdx] = mod(alpha - mod(c[signerIdx] * signerSk, R), R);
-  return { c0: to32(c[0]), sBufs: s.map(to32), keyImage64: ptTo64(keyImage) };
+  return { c0: to32(c[0]), sBufs: s.map(to32), keyImage64 };
 }
 
 async function retry(fn, label) {

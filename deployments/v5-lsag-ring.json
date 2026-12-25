@@ -1,27 +1,27 @@
 {
   "version": "5.0.0",
-  "deployedAt": "2026-12-25T13:47:33.352Z",
-  "contractId": "CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY",
-  "wasmSizeBytes": 29455,
+  "deployedAt": "2026-12-25T14:11:13.382Z",
+  "contractId": "CDDVKI354ITMYFQTWUPFP3Y4P6ALOHT6M5SZJ5LQYDG3PLDIEUOA446W",
+  "wasmSizeBytes": 31376,
   "ringSize": 5,
   "keyImageHex": "01ac6283adb27ffd97251596500727bb23498e7d5b9ce98ed8e5729426aae4f200ed5b4a03f51af456e67030160d2032336d4546564417da9312f9425f7bd9b0",
   "txs": {
     "deploy": {
-      "hash": "d198c3ddb821c3142e6f39b72dd5d9d96bde99926d0c452a5dc39d1997a914b3",
-      "ledger": 6436555
+      "hash": "9d04aa51870956cc2789cae909486ba6873859219e8aa25b9d117a1663b1e4ef",
+      "ledger": 6436838
     },
     "createCommittee": {
-      "hash": "f9d8e0d6c3b550296e9e44c01f564d1e5ee1e226b66e61b5c4c550c76460d817",
-      "ledger": 6436556
+      "hash": "69d387c4d220db14168132241512224d356bc857e9fcb5121587118cc9c19604",
+      "ledger": 6436840
     },
     "proposeDarkDaoSpend": {
-      "hash": "b8cfc9fa7304d447db70c04f3ea164f8b1e390ba738fb2376f6a2ea98277b14b",
-      "ledger": 6436557
+      "hash": "c03045ddf4946678315a162fc47a3099ee3baeb169d32b0acc6830a2143a362b",
+      "ledger": 6436841
     },
     "lsagRingVetoAndSlash": {
-      "hash": "73cc43d1c988f90f0b32c7c0623f54244a460984e387041df5560009eb72c9f3",
-      "ledger": 6436558,
-      "minResourceFee": "71768"
+      "hash": "f89e214ae0009c517022314b2f71da31a38cb20b723c0ba0c59c3ce3443c5aae",
+      "ledger": 6436842,
+      "minResourceFee": "71829"
     }
   },
   "stats": {

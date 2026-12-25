@@ -34,6 +34,7 @@ fn sign_lsag_ring(
     let signer_pk = ring_pks.get(signer_idx).unwrap();
     let hp_signer = hash_pk_to_g1(env, &signer_pk);
     let key_image = bn.g1_mul(&hp_signer, signer_sk);
+    let key_image_bytes = key_image.to_bytes();
 
     // Step 1: L_pi = alpha * G1, R_pi = alpha * H_p(P_pi)
     let l_pi = bn.g1_mul(&g1, nonce_alpha);
@@ -43,7 +44,7 @@ fn sign_lsag_ring(
     let mut s_arr: [Option<Bn254Fr>; 12] = Default::default();
 
     let next_idx = ((signer_idx + 1) % n) as usize;
-    c_arr[next_idx] = Some(lsag_challenge(env, &ring_hash, msg, &l_pi, &r_pi));
+    c_arr[next_idx] = Some(lsag_challenge(env, &ring_hash, &key_image_bytes, msg, &l_pi, &r_pi));
 
     // Step 2: Walk around the ring from (signer_idx + 1) to signer_idx
     let mut cur = next_idx;
@@ -72,7 +73,7 @@ fn sign_lsag_ring(
 
         s_arr[cur] = Some(s_i);
         let nxt = (cur + 1) % (n as usize);
-        c_arr[nxt] = Some(lsag_challenge(env, &ring_hash, msg, &l_i, &r_i));
+        c_arr[nxt] = Some(lsag_challenge(env, &ring_hash, &key_image_bytes, msg, &l_i, &r_i));
         cur = nxt;
     }
 
@@ -175,4 +176,36 @@ fn test_01_bn254_lsag_1_of_5_ring_vetoes_dark_dao_and_blocks_double_grief() {
         client.try_betray_dark_dao_lsag_ring(&prop_id, &anon_whistleblower, &relayer, &relayer_fee, &c0, &s_vec, &key_image),
         Err(Ok(RingError::ProposalAlreadyResolved))
     );
+
+    // 5. RED-TEAM: Duplicate ring keys MUST be rejected on committee creation!
+    let mut dup_ring = Vec::new(&env);
+    dup_ring.push_back(ring_pks.get(0).unwrap());
+    dup_ring.push_back(ring_pks.get(0).unwrap());
+    assert_eq!(
+        client.try_create_ring_committee(
+            &funder,
+            &guardian,
+            &token,
+            &String::from_str(&env, "Dup Ring"),
+            &dup_ring,
+            &10_000_000,
+            &5_000_000,
+            &5,
+        ),
+        Err(Ok(RingError::DuplicateRingKey))
+    );
+
+    // 6. RED-TEAM: Unauthorized outsider CANNOT spam spend proposals!
+    let stranger = Address::generate(&env);
+    assert_eq!(
+        client.try_propose_quarantined_spend(&comm_id, &stranger, &dark_dao_attacker, &1_000_000),
+        Err(Ok(RingError::UnauthorizedProposer))
+    );
+
+    // 7. Guardian can safely rescue frozen 100 XLM treasury after Dark DAO veto (zero locked funds!)
+    let safe_haven = Address::generate(&env);
+    let rescued = client.rescue_frozen_treasury(&comm_id, &safe_haven);
+    assert_eq!(rescued, 100_000_000);
+    assert_eq!(token::Client::new(&env, &token).balance(&safe_haven), 100_000_000);
+    assert_eq!(client.audit_solvency(&token).live_balance, 0);
 }

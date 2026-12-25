@@ -56,6 +56,10 @@ pub enum RingError {
     KeyImageAlreadyUsed = 8,
     InvalidScalarCount = 9,
     ZeroPointRejected = 10,
+    DuplicateRingKey = 11,
+    NonCanonicalScalar = 12,
+    UnauthorizedProposer = 13,
+    InsufficientTreasury = 14,
 }
 
 #[contracttype]
@@ -65,6 +69,7 @@ pub struct RingCommittee {
     pub label: String,
     pub token: Address,
     pub guardian: Address,
+    pub proposer_admin: Address,
     pub ring_pks: Vec<BytesN<64>>,
     pub treasury_balance: i128,
     pub cartel_bond: i128,
@@ -191,16 +196,37 @@ fn compute_ring_hash(env: &Env, ring_pks: &Vec<BytesN<64>>) -> BytesN<32> {
     env.crypto().sha256(&pre).into()
 }
 
-/// Next LSAG challenge scalar: c_{i+1} = H_fr("JUDAS:V5:LSAG:CHAL:" || ring_hash || msg || L_i || R_i)
+/// BN254 scalar field modulus r (big-endian) for strict canonical scalar verification
+const BN254_FR_MODULUS: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
+];
+
+fn is_canonical_nonzero_fr(b: &BytesN<32>) -> bool {
+    let arr = b.to_array();
+    if arr == [0u8; 32] {
+        return false;
+    }
+    for i in 0..32 {
+        if arr[i] != BN254_FR_MODULUS[i] {
+            return arr[i] < BN254_FR_MODULUS[i];
+        }
+    }
+    false
+}
+
+/// Next LSAG challenge scalar: binds ring_hash + key_image + msg + L_i + R_i (prevents key-image malleability!)
 pub fn lsag_challenge(
     env: &Env,
     ring_hash: &BytesN<32>,
+    key_image_bytes: &BytesN<64>,
     msg: &Bytes,
     l_pt: &Bn254G1Affine,
     r_pt: &Bn254G1Affine,
 ) -> Bn254Fr {
-    let mut pre = Bytes::from_slice(env, b"JUDAS:V5:LSAG:CHAL:");
+    let mut pre = Bytes::from_slice(env, b"JUDAS:V51:LSAG:CHAL:");
     pre.append(&Bytes::from_slice(env, &ring_hash.to_array()));
+    pre.append(&Bytes::from_slice(env, &key_image_bytes.to_array()));
     pre.append(msg);
     pre.append(&Bytes::from_slice(env, &l_pt.to_bytes().to_array()));
     pre.append(&Bytes::from_slice(env, &r_pt.to_bytes().to_array()));
@@ -232,6 +258,9 @@ pub fn verify_lsag_internal(
     if is_zero_64(key_image_bytes) {
         return Err(RingError::ZeroPointRejected);
     }
+    if !is_canonical_nonzero_fr(c0_bytes) {
+        return Err(RingError::NonCanonicalScalar);
+    }
 
     let bn = env.crypto().bn254();
     let g1 = Bn254G1Affine::from_bytes(BytesN::from_array(env, &BN254_G1_GEN));
@@ -247,6 +276,9 @@ pub fn verify_lsag_internal(
             return Err(RingError::ZeroPointRejected);
         }
         let s_bytes = s_scalars.get(i).ok_or(RingError::InvalidScalarCount)?;
+        if !is_canonical_nonzero_fr(&s_bytes) {
+            return Err(RingError::NonCanonicalScalar);
+        }
         let pk_pt = Bn254G1Affine::from_bytes(pk_bytes.clone());
         let hp_pt = hash_pk_to_g1(env, &pk_bytes);
         let s_fr = Bn254Fr::from_bytes(s_bytes);
@@ -267,7 +299,7 @@ pub fn verify_lsag_internal(
         scs_r.push_back(c_cur);
         let r_i = bn.g1_msm(pts_r, scs_r);
 
-        c_cur = lsag_challenge(env, &ring_hash, msg, &l_i, &r_i);
+        c_cur = lsag_challenge(env, &ring_hash, key_image_bytes, msg, &l_i, &r_i);
     }
 
     Ok(c_cur.to_bytes() == c0.to_bytes())
@@ -327,7 +359,32 @@ impl JudasLsagRing {
         if treasury_deposit <= 0 || cartel_bond <= 0 || quarantine_ledgers == 0 || label.len() > 64 {
             return Err(RingError::InvalidParams);
         }
-        let total = treasury_deposit + cartel_bond;
+        // Validate every ring public key is non-zero, on BN254 G1, and strictly unique!
+        let bn = env.crypto().bn254();
+        let one_fr = Bn254Fr::from_bytes(BytesN::from_array(
+            &env,
+            &[
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 1,
+            ],
+        ));
+        let n = ring_pks.len();
+        for i in 0..n {
+            let pk_i = ring_pks.get(i).ok_or(RingError::InvalidRingSize)?;
+            if is_zero_64(&pk_i) {
+                return Err(RingError::ZeroPointRejected);
+            }
+            let _valid_pt = bn.g1_mul(&Bn254G1Affine::from_bytes(pk_i.clone()), &one_fr);
+            for j in (i + 1)..n {
+                let pk_j = ring_pks.get(j).ok_or(RingError::InvalidRingSize)?;
+                if pk_i == pk_j {
+                    return Err(RingError::DuplicateRingKey);
+                }
+            }
+        }
+        let total = treasury_deposit
+            .checked_add(cartel_bond)
+            .ok_or(RingError::InvalidParams)?;
         let self_addr = env.current_contract_address();
         token::Client::new(&env, &token).transfer(&funder, &self_addr, &total);
         add_accounted(&env, &token, total);
@@ -340,6 +397,7 @@ impl JudasLsagRing {
             label,
             token,
             guardian,
+            proposer_admin: funder,
             ring_pks,
             treasury_balance: treasury_deposit,
             cartel_bond,
@@ -370,6 +428,9 @@ impl JudasLsagRing {
             .persistent()
             .get(&DataKey::Committee(committee_id))
             .ok_or(RingError::CommitteeNotFound)?;
+        if proposer != c.proposer_admin && proposer != c.guardian {
+            return Err(RingError::UnauthorizedProposer);
+        }
         if c.frozen || amount <= 0 || amount > c.treasury_balance {
             return Err(RingError::InvalidParams);
         }
@@ -523,6 +584,9 @@ impl JudasLsagRing {
         if c.frozen {
             return Err(RingError::ProposalAlreadyResolved);
         }
+        if c.treasury_balance < prop.amount {
+            return Err(RingError::InsufficientTreasury);
+        }
         c.treasury_balance -= prop.amount;
         prop.status = 1;
         env.storage().persistent().set(&ckey, &c);
@@ -531,6 +595,32 @@ impl JudasLsagRing {
         sub_accounted(&env, &c.token, prop.amount);
         token::Client::new(&env, &c.token).transfer(&self_addr, &prop.recipient, &prop.amount);
         Ok(())
+    }
+
+    /// Guardian sweeps saved treasury balance safely after an anonymous LSAG veto freezes a Dark DAO!
+    pub fn rescue_frozen_treasury(
+        env: Env,
+        committee_id: u64,
+        safe_dest: Address,
+    ) -> Result<i128, RingError> {
+        bump_inst(&env);
+        let ckey = DataKey::Committee(committee_id);
+        let mut c: RingCommittee = env
+            .storage()
+            .persistent()
+            .get(&ckey)
+            .ok_or(RingError::CommitteeNotFound)?;
+        c.guardian.require_auth();
+        if !c.frozen || c.treasury_balance <= 0 {
+            return Err(RingError::InvalidParams);
+        }
+        let rescued = c.treasury_balance;
+        c.treasury_balance = 0;
+        env.storage().persistent().set(&ckey, &c);
+        let self_addr = env.current_contract_address();
+        sub_accounted(&env, &c.token, rescued);
+        token::Client::new(&env, &c.token).transfer(&self_addr, &safe_dest, &rescued);
+        Ok(rescued)
     }
 
     pub fn get_committee(env: Env, committee_id: u64) -> Result<RingCommittee, RingError> {

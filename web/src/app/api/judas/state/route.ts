@@ -41,7 +41,7 @@ export async function GET() {
     const acctId = DEPLOYMENT.multisigAccount.contractId;
     const sourceAcc = await server.getAccount(DEPLOYMENT.guardianAddress);
 
-    const lsagRingId = "CDCXPIV5TDRLYMPEMW4X7GGW7JGXQXK6W22WPXTUNEQIZG22EU5EO7OY";
+    const lsagRingId = "CDDVKI354ITMYFQTWUPFP3Y4P6ALOHT6M5SZJ5LQYDG3PLDIEUOA446W";
     const [stats, sol, acctFrozen, instab, oracleGuardRaw, lsagStats] = await Promise.all([
       simRead(cid, "get_stats", [], sourceAcc),
       simRead(cid, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
