@@ -29,39 +29,39 @@ export const DEPLOYMENT = {
     },
   ],
   contract: {
-    contractId: "CDMWE2ASKZMBTF4UF643SO3S6MQ2FXKQ4GG6NXJU5FXHHTZ24I4K67XM",
+    contractId: "CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR",
     wasmSizeBytes: 28856,
   },
   multisigAccount: {
-    contractId: "CCV6PJF2GTKY7ZA64PBUH7Z2NAIGTGRG3A4F4OD2IBEF2HV24LHMLIAM",
+    contractId: "CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY",
     wasmSizeBytes: 6391,
     linkedCommitteeId: 2,
   },
   proofTxs: [
     {
       label: "Committee #1 · Cartel Betrayal: Froze 30 XLM Treasury, Slashed 20 XLM Cartel, Locked 16 XLM Stealth",
-      hash: "74ddeaa9290f5b7f7e22cf492e69f3fe51f557a0da01f7768e809f412dfebea8",
-      ledger: 6432483,
+      hash: "ad34266f3c578316fe009e9467cfc348c518f384bf3153db6ce8aeedd54b362a",
+      ledger: 6432791,
     },
     {
       label: "Committee #1 · Anonymous Whistleblower claimed 16.00 XLM via Native Protocol 25 BN254 G1 MSM!",
-      hash: "afb6279ebe24d73c24f792a382b90213387d1a5f4900d73c91260442c9b2958c",
-      ledger: 6432484,
+      hash: "7cc25f779d9dde8e2b0d073b62452282593b5090c3c153b28047cf5da977fd4c",
+      ledger: 6432792,
     },
     {
       label: "v2.0 Committee #2 · LIVE SEP-40 Oracle Price Equivocation Slash (BLND/USDC $0.14 vs $14.00) + Atomic Multisig Freeze!",
-      hash: "48ad589ef69fe8fd91c61fa7a90e4f9b71b85f795e142551eef86b938d8906f6",
-      ledger: 6432489,
+      hash: "f97967bd832adc4d4caf01abd40fcd303a5ac098dfdba41319e68c93ca696715",
+      ledger: 6432797,
     },
     {
       label: "v2.0 Committee #2 · Anonymous Oracle Whistleblower claimed 6.40 XLM via BN254 G1 Pedersen Opening!",
-      hash: "68082bdd4c7f5203da44ad58f01903756308f051b5178612cc75a3453ff58ce3",
-      ledger: 6432490,
+      hash: "4b9e9ab8aef7dbcf1ac257458d18198ddbb1b073b0111cd39b89f1f28a28face",
+      ledger: 6432798,
     },
     {
       label: "Committee #3 · Active Live Judge Interactive Bribe & SEP-40 Oracle Arena deployed",
-      hash: "1d2e14a8e9fae110db4fe8b73aab1627dfc6cc0ee3ead503e9011337de985003",
-      ledger: 6432491,
+      hash: "972c5377a4cf7bcf00f4474fb5039d8634a92077f4bca9b3326b67238f82d144",
+      ledger: 6432799,
     },
   ],
 } as const;

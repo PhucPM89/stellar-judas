@@ -12,15 +12,31 @@ import {
   CheckCircle2,
   GitFork,
 } from "lucide-react";
+import { DEPLOYMENT } from "@/lib/deployment";
 
 export interface JudasStatePayload {
+  version?: string;
   network: string;
   ledgerSequence: number;
   contractId: string;
   wasmSizeBytes: number;
+  multisigAccount?: {
+    contractId: string;
+    wasmSizeBytes: number;
+    linkedCommitteeId: number;
+    atomicFreezeActive: boolean;
+  };
+  bribeInstability?: {
+    committeeId: number;
+    whistleblowerPayoffXlm: number;
+    bribePerSignerXlm: number;
+    defectionDominates: boolean;
+    leverageRatio: number;
+  };
   stats: {
     committeeCount: number;
     betrayalCount: number;
+    oracleSlashesCount?: number;
     claimedBountyCount: number;
     totalSlashedXlm: number;
     totalBountiesPaidXlm: number;
@@ -427,7 +443,7 @@ export default function JudasArenaView({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <a
-                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[1]?.hash || "b239b13746088122c6749792511e16e23108b473d620e982720401b1a151aa36"}`}
+                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[0]?.hash || DEPLOYMENT.proofTxs[0].hash}`}
                   target="_blank"
                   rel="noreferrer"
                   className="p-3 rounded-lg bg-amber-950/20 border border-amber-500/35 hover:border-amber-400/60 transition-colors"
@@ -439,14 +455,14 @@ export default function JudasArenaView({
                   </div>
                 </a>
                 <a
-                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[2]?.hash || "e4e0bbdadf9bc44dee48d83467947e48e7a4e66a567d868dbe7c5bce6d386cd5"}`}
+                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[2]?.hash || DEPLOYMENT.proofTxs[2].hash}`}
                   target="_blank"
                   rel="noreferrer"
                   className="p-3 rounded-lg bg-sky-950/25 border border-sky-500/35 hover:border-sky-400/60 transition-colors"
                 >
-                  <div className="mono text-[10px] text-sky-400">PROTOCOL 25 BN254 STEALTH CLAIM</div>
+                  <div className="mono text-[10px] text-sky-400">v2.0 SEP-40 ORACLE SLASH · COMMITTEE #2</div>
                   <div className="text-slate-200 font-medium mt-0.5 flex items-center justify-between">
-                    <span>16.00 XLM Paid Anonymously</span>
+                    <span>BLND/USDC Slash + Atomic Freeze</span>
                     <ExternalLink className="w-3 h-3 text-sky-400 shrink-0" />
                   </div>
                 </a>
@@ -491,9 +507,9 @@ export default function JudasArenaView({
           </div>
 
           <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 text-[11px] mono text-slate-400 flex items-center justify-between">
-            <span>JudasVault: 23,049 B · 13 Fns · P25 BN254</span>
+            <span>JudasVault v2.0: {(state?.wasmSizeBytes ?? DEPLOYMENT.contract.wasmSizeBytes).toLocaleString()} B · 17 Fns · SEP-40 + BN254</span>
             <a
-              href={`https://stellar.expert/explorer/testnet/contract/${state?.contractId || "CCIIMSQKGQJA4HWRGYIFZYMRNK7YM3BUA4YHY44DDN2MSOWB7MDF4ZWE"}`}
+              href={`https://stellar.expert/explorer/testnet/contract/${state?.contractId || DEPLOYMENT.contract.contractId}`}
               target="_blank"
               rel="noreferrer"
               className="text-amber-400 hover:text-amber-300 inline-flex items-center gap-1"

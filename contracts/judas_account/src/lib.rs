@@ -12,6 +12,7 @@ mod test;
 
 const INSTANCE_TTL_THRESHOLD: u32 = 50_000;
 const INSTANCE_TTL_EXTEND_TO: u32 = 500_000;
+const MAX_SIGNERS: u32 = 12;
 
 #[allow(dead_code)]
 #[contractclient(name = "JudasVaultFreezeClient")]
@@ -76,7 +77,7 @@ impl JudasMultisigAccount {
         signer_pks: Vec<BytesN<32>>,
     ) {
         let n = signer_pks.len();
-        if n < 2 || threshold_m < 2 || threshold_m > n {
+        if n < 2 || n > MAX_SIGNERS || threshold_m < 2 || threshold_m > n {
             panic!("invalid M-of-N threshold config");
         }
         let state = JudasAccountState {

@@ -126,7 +126,7 @@ export default function JudasAttackLabView() {
         </div>
       ) : (
         <div className="judas-card p-8 text-center text-sm text-slate-400">
-          Click <strong className="text-white">Run Live 7-Vector Attack Suite</strong> to simulate 1 honest solvency control + 6 real exploits against JudasVault on Protocol 30 Testnet.
+          Click <strong className="text-white">Run Live 9-Vector Attack Suite</strong> to simulate 2 live controls (Solvency + JudasMultisigAccount Atomic Freeze) + 7 adversarial exploits against JudasVault v2.0 on Protocol 30 Testnet.
         </div>
       )}
     </div>

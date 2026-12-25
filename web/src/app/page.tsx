@@ -245,7 +245,7 @@ export default function HomePage() {
                 <div>
                   <div className="text-xs text-slate-400">Attack Lab / Rust Tests</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    9/9 · 23 PASS
+                    9/9 · 24 PASS
                   </div>
                 </div>
                 <div>
@@ -523,7 +523,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex items-center gap-2">
             <EyeOff className="h-3.5 w-3.5 text-amber-400" />
-            <span>JUDAS v1.0 · Cryptographic Anti-Collusion &amp; BN254 Stealth Whistleblowing on Stellar P30</span>
+            <span>JUDAS v2.0 · SEP-40 Oracle Equivocation, JudasMultisigAccount (__check_auth) &amp; BN254 Stealth on Stellar P30</span>
           </div>
           <a
             href={`https://stellar.expert/explorer/testnet/contract/${DEPLOYMENT.contract.contractId}`}

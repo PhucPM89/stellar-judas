@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "deployedAt": "2026-12-25T08:08:35.810Z",
+  "deployedAt": "2026-12-25T08:34:15.888Z",
   "network": "Stellar Protocol 30 Testnet",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "mainnetHorizonUrl": "https://horizon.stellar.org",
@@ -27,17 +27,17 @@
     }
   ],
   "contract": {
-    "contractId": "CDMWE2ASKZMBTF4UF643SO3S6MQ2FXKQ4GG6NXJU5FXHHTZ24I4K67XM",
+    "contractId": "CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR",
     "wasmSizeBytes": 28856,
-    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CDMWE2ASKZMBTF4UF643SO3S6MQ2FXKQ4GG6NXJU5FXHHTZ24I4K67XM"
+    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CAQOA5G6K7GSCDFS3YCSICNBOUYX2CT5RVWIJAOBLBGCJUCICYJK6JQR"
   },
   "multisigAccount": {
-    "contractId": "CCV6PJF2GTKY7ZA64PBUH7Z2NAIGTGRG3A4F4OD2IBEF2HV24LHMLIAM",
+    "contractId": "CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY",
     "wasmSizeBytes": 6391,
     "linkedCommitteeId": 2,
     "frozenBeforeBetrayal": false,
     "frozenAfterBetrayal": true,
-    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CCV6PJF2GTKY7ZA64PBUH7Z2NAIGTGRG3A4F4OD2IBEF2HV24LHMLIAM"
+    "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CCVG4MH7LROR2JIYBDTRCB7UF7HF24VJQEXVC5NP3V77G6UXDHJH55YY"
   },
   "bribeInstabilitySample": {
     "committeeId": 3,
@@ -51,7 +51,7 @@
     "totalAccountedStroops": "1060000000",
     "unattributedSurplusStroops": "0",
     "isSolvent": true,
-    "ledgerSequence": 6432491
+    "ledgerSequence": 6432799
   },
   "statsSnapshot": {
     "committeeCount": 3,
@@ -66,51 +66,51 @@
     {
       "description": "Create Committee #1 (2-of-3 Bridge · 30 XLM Bonds + 30 XLM Treasury)",
       "method": "create_committee",
-      "hash": "7d797b2e651e3bbd24633a3382bf87bb5be39aa681b9cf5c29d8020a285a890e",
-      "ledger": 6432482,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7d797b2e651e3bbd24633a3382bf87bb5be39aa681b9cf5c29d8020a285a890e"
+      "hash": "9350d4e7452c1d43956f3ce75337b5d9b1e9c5e42f8f72fe5904843c56746071",
+      "ledger": 6432790,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9350d4e7452c1d43956f3ce75337b5d9b1e9c5e42f8f72fe5904843c56746071"
     },
     {
       "description": "Committee #1 · Cartel Betrayal: Freeze 30 XLM Treasury, Slash 20 XLM Bonds, Lock 16 XLM Stealth",
       "method": "betray_collusion",
-      "hash": "74ddeaa9290f5b7f7e22cf492e69f3fe51f557a0da01f7768e809f412dfebea8",
-      "ledger": 6432483,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/74ddeaa9290f5b7f7e22cf492e69f3fe51f557a0da01f7768e809f412dfebea8"
+      "hash": "ad34266f3c578316fe009e9467cfc348c518f384bf3153db6ce8aeedd54b362a",
+      "ledger": 6432791,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ad34266f3c578316fe009e9467cfc348c518f384bf3153db6ce8aeedd54b362a"
     },
     {
       "description": "Committee #1 · Anonymous Whistleblower claims 16.00 XLM via Native BN254 G1 MSM!",
       "method": "claim_anonymous_bounty",
-      "hash": "afb6279ebe24d73c24f792a382b90213387d1a5f4900d73c91260442c9b2958c",
-      "ledger": 6432484,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/afb6279ebe24d73c24f792a382b90213387d1a5f4900d73c91260442c9b2958c"
+      "hash": "7cc25f779d9dde8e2b0d073b62452282593b5090c3c153b28047cf5da977fd4c",
+      "ledger": 6432792,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7cc25f779d9dde8e2b0d073b62452282593b5090c3c153b28047cf5da977fd4c"
     },
     {
       "description": "v2.0 · Create Committee #2 (SEP-40 Oracle Guard · 24 XLM Bonds + 20 XLM Treasury)",
       "method": "create_committee",
-      "hash": "afc2ad2ee1fc575193b20f2d8e38bd5195cc74f6f226f09b888eb4e11ab878a9",
-      "ledger": 6432485,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/afc2ad2ee1fc575193b20f2d8e38bd5195cc74f6f226f09b888eb4e11ab878a9"
+      "hash": "ff19d8238dd5e01b84879baa723de2643a714e83a660d80d6dde5268a52e7a0d",
+      "ledger": 6432793,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ff19d8238dd5e01b84879baa723de2643a714e83a660d80d6dde5268a52e7a0d"
     },
     {
       "description": "v2.0 · LIVE SEP-40 Oracle Price Equivocation Slash (BLND/USDC $0.14 vs $14.00) -> 8 XLM Slashed + Atomic Multisig Freeze!",
       "method": "betray_oracle_price_equivocation",
-      "hash": "48ad589ef69fe8fd91c61fa7a90e4f9b71b85f795e142551eef86b938d8906f6",
-      "ledger": 6432489,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/48ad589ef69fe8fd91c61fa7a90e4f9b71b85f795e142551eef86b938d8906f6"
+      "hash": "f97967bd832adc4d4caf01abd40fcd303a5ac098dfdba41319e68c93ca696715",
+      "ledger": 6432797,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f97967bd832adc4d4caf01abd40fcd303a5ac098dfdba41319e68c93ca696715"
     },
     {
       "description": "v2.0 · Anonymous Oracle Whistleblower claims 6.40 XLM via Native BN254 G1 Pedersen Opening!",
       "method": "claim_anonymous_bounty",
-      "hash": "68082bdd4c7f5203da44ad58f01903756308f051b5178612cc75a3453ff58ce3",
-      "ledger": 6432490,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/68082bdd4c7f5203da44ad58f01903756308f051b5178612cc75a3453ff58ce3"
+      "hash": "4b9e9ab8aef7dbcf1ac257458d18198ddbb1b073b0111cd39b89f1f28a28face",
+      "ledger": 6432798,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4b9e9ab8aef7dbcf1ac257458d18198ddbb1b073b0111cd39b89f1f28a28face"
     },
     {
       "description": "Create Committee #3 (Active Live Judge Interactive Bribe & SEP-40 Arena)",
       "method": "create_committee",
-      "hash": "1d2e14a8e9fae110db4fe8b73aab1627dfc6cc0ee3ead503e9011337de985003",
-      "ledger": 6432491,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1d2e14a8e9fae110db4fe8b73aab1627dfc6cc0ee3ead503e9011337de985003"
+      "hash": "972c5377a4cf7bcf00f4474fb5039d8634a92077f4bca9b3326b67238f82d144",
+      "ledger": 6432799,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/972c5377a4cf7bcf00f4474fb5039d8634a92077f4bca9b3326b67238f82d144"
     }
   ]
 }

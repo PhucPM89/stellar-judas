@@ -9,7 +9,7 @@ This repository contains **JUDAS v2.0**, a Stellar Protocol 30 (Soroban SDK `30.
 
 ## Quick Verification Commands
 
-### 1. Run all 23 Rust contract & adversarial tests across both workspace crates
+### 1. Run all 24 Rust contract & adversarial tests across both workspace crates
 ```bash
 cargo test --workspace
 ```
@@ -23,6 +23,7 @@ stellar contract build
 ### 3. Run zero-key independent live Testnet audit
 Verifies cartel betrayal slash, SEP-40 oracle equivocation slash, anonymous BN254 G1 stealth claims, `JudasMultisigAccount::__check_auth` atomic freeze, bribe instability dominance, and `0`-stroop solvency drift without private keys:
 ```bash
+cd scripts && npm install && cd ..
 node scripts/verify-live.mjs
 ```
 

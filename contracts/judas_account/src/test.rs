@@ -142,3 +142,15 @@ fn test_judas_multisig_account_passes_honest_quorum_and_freezes_atomically_on_or
         Err(Ok(JudasAccountError::FrozenByBetrayal))
     );
 }
+
+#[test]
+#[should_panic(expected = "invalid M-of-N threshold config")]
+fn test_judas_account_rejects_over_max_signers_bitmask_bound() {
+    let env = Env::default();
+    let vault_id = Address::generate(&env);
+    let mut pks = Vec::new(&env);
+    for i in 0..13u8 {
+        pks.push_back(BytesN::from_array(&env, &[i + 1; 32]));
+    }
+    let _ = env.register(JudasMultisigAccount, (vault_id, 1u64, 2u32, pks));
+}
