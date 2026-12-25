@@ -38,11 +38,19 @@ async function simRead(
 export async function GET() {
   try {
     const cid = DEPLOYMENT.contract.contractId;
+    const acctId = DEPLOYMENT.multisigAccount.contractId;
     const sourceAcc = await server.getAccount(DEPLOYMENT.guardianAddress);
 
-    const [stats, sol] = await Promise.all([
+    const [stats, sol, acctFrozen, instab] = await Promise.all([
       simRead(cid, "get_stats", [], sourceAcc),
       simRead(cid, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
+      simRead(acctId, "check_live_freeze", [], sourceAcc),
+      simRead(
+        cid,
+        "compute_bribe_instability",
+        [nativeToScVal(3n, { type: "u64" }), nativeToScVal(60_000_000n, { type: "i128" })],
+        sourceAcc
+      ),
     ]);
 
     const cCount = Number(stats.committee_count || 0);
@@ -85,10 +93,16 @@ export async function GET() {
         .sort((a, b) => a - b)
         .map(async (id) => {
           const b = await simRead(cid, "get_bounty", [nativeToScVal(BigInt(id), { type: "u64" })], sourceAcc);
+          const k = Number(b.betrayal_kind);
           return {
             id: Number(b.id),
             committeeId: Number(b.committee_id),
-            kind: Number(b.betrayal_kind) === 1 ? "Bribe Conspiracy" : "Double-Sign Equivocation",
+            kind:
+              k === 1
+                ? "Bribe Conspiracy"
+                : k === 3
+                ? "SEP-40 Oracle Price Equivocation"
+                : "Double-Sign Equivocation",
             slashedSignersCount: Number(b.slashed_signers_count),
             totalSlashedXlm: Number(b.total_slashed_stroops) / 1e7,
             whistleblowerRewardXlm: Number(b.whistleblower_reward) / 1e7,
@@ -102,13 +116,28 @@ export async function GET() {
     );
 
     return NextResponse.json({
+      version: DEPLOYMENT.version,
       network: DEPLOYMENT.network,
       ledgerSequence: Number(stats.ledger_sequence || sol.ledger_sequence || 0),
       contractId: cid,
       wasmSizeBytes: DEPLOYMENT.contract.wasmSizeBytes,
+      multisigAccount: {
+        contractId: acctId,
+        wasmSizeBytes: DEPLOYMENT.multisigAccount.wasmSizeBytes,
+        linkedCommitteeId: DEPLOYMENT.multisigAccount.linkedCommitteeId,
+        atomicFreezeActive: Boolean(acctFrozen),
+      },
+      bribeInstability: {
+        committeeId: Number(instab.committee_id),
+        whistleblowerPayoffXlm: Number(instab.whistleblower_payoff) / 1e7,
+        bribePerSignerXlm: Number(instab.bribe_per_signer) / 1e7,
+        defectionDominates: Boolean(instab.defection_dominates),
+        leverageRatio: Number(instab.leverage_bps) / 10000,
+      },
       stats: {
         committeeCount: cCount,
         betrayalCount: bCount,
+        oracleSlashesCount: Number(stats.oracle_slashes_count || 0),
         claimedBountyCount: Number(stats.claimed_bounty_count || 0),
         totalSlashedXlm: Number(stats.total_slashed_stroops || 0) / 1e7,
         totalBountiesPaidXlm: Number(stats.total_bounties_paid || 0) / 1e7,

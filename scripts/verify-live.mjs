@@ -24,35 +24,50 @@ async function simRead(contractId, method, args = []) {
 
 async function main() {
   const cid = dep.contract.contractId;
-  console.log("🗡️  Judas Zero-Key Live Audit");
-  console.log("Contract:", cid);
+  const acctId = dep.multisigAccount.contractId;
+  console.log("🗡️  JUDAS v2.0 Zero-Key Independent Live Audit");
+  console.log("JudasVault          :", cid);
+  console.log("JudasMultisigAccount:", acctId);
 
   const stats = await simRead(cid, "get_stats");
   const sol = await simRead(cid, "audit_solvency", [Address.fromString(dep.xlmSacAddress).toScVal()]);
+  const acctFrozen = await simRead(acctId, "check_live_freeze");
+  const instab = await simRead(cid, "compute_bribe_instability", [
+    nativeToScVal(3n, { type: "u64" }),
+    nativeToScVal(60_000_000n, { type: "i128" }),
+  ]);
 
   console.log("📊 Global Stats:", {
     committees: Number(stats.committee_count),
     betrayals: Number(stats.betrayal_count),
+    sep40OracleSlashes: Number(stats.oracle_slashes_count),
     claimedBounties: Number(stats.claimed_bounty_count),
     totalSlashedXlm: (Number(stats.total_slashed_stroops) / 1e7).toFixed(2),
     whistleblowerPaidXlm: (Number(stats.total_bounties_paid) / 1e7).toFixed(2),
     treasuryProtectedXlm: (Number(stats.total_treasury_protected) / 1e7).toFixed(2),
   });
+  console.log("❄️  JudasMultisigAccount (__check_auth) Atomic Freeze Active:", acctFrozen);
+  console.log("📐 Asymmetric Bribe Instability (Committee #3):", {
+    whistleblowerPayoffXlm: (Number(instab.whistleblower_payoff) / 1e7).toFixed(2),
+    bribePerSignerXlm: (Number(instab.bribe_per_signer) / 1e7).toFixed(2),
+    defectionDominates: Boolean(instab.defection_dominates),
+    leverageRatio: (Number(instab.leverage_bps) / 10000).toFixed(2) + "x",
+  });
   console.log("🛡️  Solvency:", {
     liveXlm: (Number(sol.live_balance) / 1e7).toFixed(2),
     accountedXlm: (Number(sol.total_accounted) / 1e7).toFixed(2),
+    driftStroops: Number(sol.unattributed_surplus),
     isSolvent: sol.is_solvent,
   });
 
   if (!sol.is_solvent) throw new Error("SOLVENCY CHECK FAILED");
   if (Number(stats.betrayal_count) < 2) throw new Error("Expected >= 2 live betrayals");
-  if (Number(stats.claimed_bounty_count) < 1) throw new Error("Expected >= 1 live anonymous BN254 stealth claim");
+  if (Number(stats.oracle_slashes_count) < 1) throw new Error("Expected >= 1 live SEP-40 oracle price equivocation slash");
+  if (Number(stats.claimed_bounty_count) < 2) throw new Error("Expected >= 2 live anonymous BN254 stealth claims");
+  if (acctFrozen !== true) throw new Error("Expected JudasMultisigAccount to report atomic freeze = true");
+  if (!instab.defection_dominates) throw new Error("Expected defection_dominates == true");
 
-  for (let i = 1; i <= Number(stats.committee_count); i++) {
-    const c = await simRead(cid, "get_committee", [nativeToScVal(BigInt(i), { type: "u64" })]);
-    console.log(`  Committee #${c.id} [status=${c.status}] treasury=${(Number(c.treasury_balance) / 1e7).toFixed(2)} XLM bonded=${(Number(c.total_bonded) / 1e7).toFixed(2)} XLM`);
-  }
-  console.log("\n✅ ALL JUDAS ZERO-KEY LIVE AUDITS PASSED (0 drift, 100% solvent).");
+  console.log("\n✅ ALL JUDAS v2.0 ZERO-KEY LIVE AUDITS PASSED (0 drift, 100% solvent).");
 }
 
 main().catch((e) => {

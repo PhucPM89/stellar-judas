@@ -1,5 +1,5 @@
 export const DEPLOYMENT = {
-  version: "1.0.0",
+  version: "2.0.0",
   network: "Stellar Protocol 30 Testnet",
   rpcUrl: "https://soroban-testnet.stellar.org",
   mainnetHorizonUrl: "https://horizon.stellar.org",
@@ -8,7 +8,6 @@ export const DEPLOYMENT = {
   guardianAddress: "GBSSUTZRKW3DWVIR3H24E4MKDHV7VH4KYOSXQPUPYY4RPRIVXQ7I23EU",
   anonClaimerAddress: "GA5EJV4MTL2ETOFK7SGW5SY4IY2X5KMHOCUH66GPOIWRH27ZADC32UQ5",
   attackerDestAddress: "GCO5ZFTGYLWGGH2PSPPGN7QIW46NBTQFIOZUHDYWYXIQLFO3JKC7HTLA",
-  // INTENTIONALLY PUBLIC TESTNET DEMO COMMITTEE KEYS — ZERO PRIVILEGE — LIVE INTERACTIVE ARENA ONLY
   publicDemoSigners: [
     {
       index: 0,
@@ -24,40 +23,45 @@ export const DEPLOYMENT = {
     },
     {
       index: 2,
-      label: "Signer #2 (Oracle Guard Gamma)",
+      label: "Signer #2 (SEP-40 Oracle Guard Gamma)",
       publicKey: "GCRLJUWI65SVYC23CXSMUY3VX3BRQW5GG7IRGLZV5KNVVFXWBP67GRNJ",
       secretKey: "SBLIGRHK5VFMF2KJ2QY7FCPINZYZULAM3YRYNQ773H5MXELQHQWXM4EM",
     },
   ],
   contract: {
-    contractId: "CCIIMSQKGQJA4HWRGYIFZYMRNK7YM3BUA4YHY44DDN2MSOWB7MDF4ZWE",
-    wasmSizeBytes: 23049,
+    contractId: "CDMWE2ASKZMBTF4UF643SO3S6MQ2FXKQ4GG6NXJU5FXHHTZ24I4K67XM",
+    wasmSizeBytes: 28856,
+  },
+  multisigAccount: {
+    contractId: "CCV6PJF2GTKY7ZA64PBUH7Z2NAIGTGRG3A4F4OD2IBEF2HV24LHMLIAM",
+    wasmSizeBytes: 6391,
+    linkedCommitteeId: 2,
   },
   proofTxs: [
     {
-      label: "Committee #1 (2-of-3 Bridge · 30 XLM Bonds + 30 XLM Treasury) deployed",
-      hash: "b8038d97e82a4adbc66e0bd88cb90763f5fef8e6a5c59d819c077d37bebef253",
-      ledger: 6418997,
+      label: "Committee #1 · Cartel Betrayal: Froze 30 XLM Treasury, Slashed 20 XLM Cartel, Locked 16 XLM Stealth",
+      hash: "74ddeaa9290f5b7f7e22cf492e69f3fe51f557a0da01f7768e809f412dfebea8",
+      ledger: 6432483,
     },
     {
-      label: "Judas Betrayal on #1: Froze 30 XLM Treasury, Slashed 20 XLM Cartel, Locked 16 XLM in BN254 Stealth Commitment",
-      hash: "b239b13746088122c6749792511e16e23108b473d620e982720401b1a151aa36",
-      ledger: 6418999,
+      label: "Committee #1 · Anonymous Whistleblower claimed 16.00 XLM via Native Protocol 25 BN254 G1 MSM!",
+      hash: "afb6279ebe24d73c24f792a382b90213387d1a5f4900d73c91260442c9b2958c",
+      ledger: 6432484,
     },
     {
-      label: "Anonymous Whistleblower claimed 16.00 XLM from zero-history wallet via Protocol 25 BN254 G1 MSM!",
-      hash: "e4e0bbdadf9bc44dee48d83467947e48e7a4e66a567d868dbe7c5bce6d386cd5",
-      ledger: 6419000,
+      label: "v2.0 Committee #2 · LIVE SEP-40 Oracle Price Equivocation Slash (BLND/USDC $0.14 vs $14.00) + Atomic Multisig Freeze!",
+      hash: "48ad589ef69fe8fd91c61fa7a90e4f9b71b85f795e142551eef86b938d8906f6",
+      ledger: 6432489,
     },
     {
-      label: "Oracle Double-Sign Equivocation Slash on #2: Signer #2 slashed 5 XLM (4 XLM BN254 Stealth Bounty)",
-      hash: "cd724590cb00dd25e40af4eeb682a7ca3edb008af7656330a09a65185cfda035",
-      ledger: 6419003,
+      label: "v2.0 Committee #2 · Anonymous Oracle Whistleblower claimed 6.40 XLM via BN254 G1 Pedersen Opening!",
+      hash: "68082bdd4c7f5203da44ad58f01903756308f051b5178612cc75a3453ff58ce3",
+      ledger: 6432490,
     },
     {
-      label: "Committee #3 (Live Judge Interactive Bribe & Betrayal Arena) deployed",
-      hash: "721da816c65665f37c44848b7779675cb0937f0451948d163bde9dda12fd0918",
-      ledger: 6419004,
+      label: "Committee #3 · Active Live Judge Interactive Bribe & SEP-40 Oracle Arena deployed",
+      hash: "1d2e14a8e9fae110db4fe8b73aab1627dfc6cc0ee3ead503e9011337de985003",
+      ledger: 6432491,
     },
   ],
 } as const;

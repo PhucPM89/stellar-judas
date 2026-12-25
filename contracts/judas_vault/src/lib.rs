@@ -63,6 +63,8 @@ pub enum JudasError {
     DuplicateQuorumSigner = 22,
     Overflow = 23,
     SolvencyViolation = 24,
+    IdenticalOraclePrices = 25,
+    InvalidBribeAmount = 26,
 }
 
 #[contracttype]
@@ -125,9 +127,22 @@ pub struct StealthBounty {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BribeInstabilityReport {
+    pub committee_id: u64,
+    pub threshold_m: u32,
+    pub slashed_pool_stroops: i128,
+    pub whistleblower_payoff: i128,
+    pub bribe_per_signer: i128,
+    pub defection_dominates: bool,
+    pub leverage_bps: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GlobalStats {
     pub committee_count: u64,
     pub betrayal_count: u64,
+    pub oracle_slashes_count: u64,
     pub claimed_bounty_count: u64,
     pub total_slashed_stroops: i128,
     pub total_bounties_paid: i128,
@@ -154,6 +169,7 @@ enum DataKey {
     Committee(u64),
     Bounty(u64),
     TotalAccounted(Address),
+    OracleSlashesCount,
     ClaimedCount,
     TotalSlashed,
     TotalWhistleblowerPaid,
@@ -226,6 +242,24 @@ impl JudasVaultContract {
         msg.append(&Bytes::from_slice(&env, &committee_id.to_be_bytes()));
         msg.append(&Bytes::from_slice(&env, &epoch.to_be_bytes()));
         msg.append(&Bytes::from_slice(&env, &proposal_hash.to_array()));
+        msg
+    }
+
+    /// Preview canonical SEP-40 Oracle Price Report message (e.g. XLM/USDC, BLND/USDC).
+    /// Zero synthetic bribe string — real oracle feeds sign `(committee_id, asset_code, timestamp, price)`.
+    pub fn preview_sep40_oracle_price(
+        env: Env,
+        committee_id: u64,
+        asset_code: String,
+        timestamp: u64,
+        price_scaled_1e7: i128,
+    ) -> Bytes {
+        let mut msg = Bytes::from_slice(&env, b"JUDAS:SEP40_ORACLE_PRICE:v2:");
+        msg.append(&Bytes::from_slice(&env, &committee_id.to_be_bytes()));
+        let sym_hash = env.crypto().sha256(&asset_code.to_bytes());
+        msg.append(&Bytes::from_slice(&env, &sym_hash.to_array()));
+        msg.append(&Bytes::from_slice(&env, &timestamp.to_be_bytes()));
+        msg.append(&Bytes::from_slice(&env, &price_scaled_1e7.to_be_bytes()));
         msg
     }
 
@@ -594,6 +628,127 @@ impl JudasVaultContract {
         Ok(payout)
     }
 
+    /// JUDAS v2.0 — SEP-40 Oracle Price Equivocation Fraud Proof (Zero Synthetic Bribe Domain!).
+    /// Directly addresses oracle manipulation exploits (e.g., Stellar's $10.8M YieldBlox/Blend attack):
+    /// if a bonded oracle signer signs TWO conflicting SEP-40 prices (`price_a != price_b`) for the
+    /// same `(asset_code, timestamp)`, ANY anonymous whistleblower submits both Ed25519 signatures +
+    /// a Protocol 25 BN254 G1 Pedersen Stealth Commitment -> immediately slashes 100% of that signer's
+    /// bond, locks 80% in the anonymous stealth bounty, pays 20% to guardian recovery, and freezes
+    /// all linked `JudasMultisigAccount::__check_auth` smart accounts atomically!
+    #[allow(clippy::too_many_arguments)]
+    pub fn betray_oracle_price_equivocation(
+        env: Env,
+        committee_id: u64,
+        signer_index: u32,
+        asset_code: String,
+        timestamp: u64,
+        price_a: i128,
+        sig_a: BytesN<64>,
+        price_b: i128,
+        sig_b: BytesN<64>,
+        stealth_commitment: BytesN<64>,
+    ) -> Result<StealthBounty, JudasError> {
+        Self::bump_instance(&env);
+        if price_a == price_b {
+            return Err(JudasError::IdenticalOraclePrices);
+        }
+        Self::verify_commitment_on_curve(&env, &stealth_commitment)?;
+
+        let mut vault = Self::load_committee(&env, committee_id)?;
+        let mut signer = vault
+            .signers
+            .get(signer_index)
+            .ok_or(JudasError::SignerNotInCommittee)?;
+        if signer.slashed {
+            return Err(JudasError::SignerAlreadySlashed);
+        }
+
+        let msg_a =
+            Self::preview_sep40_oracle_price(env.clone(), committee_id, asset_code.clone(), timestamp, price_a);
+        let msg_b =
+            Self::preview_sep40_oracle_price(env.clone(), committee_id, asset_code, timestamp, price_b);
+        env.crypto().ed25519_verify(&signer.ed25519_pk, &msg_a, &sig_a);
+        env.crypto().ed25519_verify(&signer.ed25519_pk, &msg_b, &sig_b);
+
+        let slashed = signer.bond_stroops;
+        signer.bond_stroops = 0;
+        signer.slashed = true;
+        vault.signers.set(signer_index, signer);
+
+        let oracle_slashes: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::OracleSlashesCount)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(JudasError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::OracleSlashesCount, &oracle_slashes);
+
+        // betrayal_kind = 3 (SEP-40 Oracle Price Equivocation)
+        Self::finalize_betrayal(&env, &mut vault, 3, 1, slashed, stealth_commitment)
+    }
+
+    /// Fast cross-contract check invoked by `JudasMultisigAccount::__check_auth` on every outgoing TX.
+    pub fn is_committee_frozen(env: Env, committee_id: u64) -> bool {
+        match Self::load_committee(&env, committee_id) {
+            Ok(v) => v.status == CommitteeStatus::FrozenByBetrayal,
+            Err(_) => true, // Fail-closed if committee not found
+        }
+    }
+
+    /// On-chain Asymmetric Economic Security Ratio Calculator:
+    /// Proves mathematically whether `whistleblower_payoff = (whistleblower_bps / 10000) * M * bond`
+    /// strictly exceeds `bribe_per_signer` so defection is the unique dominant strategy (Nash instability).
+    pub fn compute_bribe_instability(
+        env: Env,
+        committee_id: u64,
+        bribe_per_signer: i128,
+    ) -> Result<BribeInstabilityReport, JudasError> {
+        if bribe_per_signer <= 0 {
+            return Err(JudasError::InvalidBribeAmount);
+        }
+        let vault = Self::load_committee(&env, committee_id)?;
+        // Sum top M active signer bonds (uniform in standard committees)
+        let mut active_bonds: i128 = 0;
+        let mut counted: u32 = 0;
+        for i in 0..vault.signers.len() {
+            let s = vault.signers.get(i).unwrap();
+            if !s.slashed && counted < vault.threshold_m {
+                active_bonds = active_bonds
+                    .checked_add(s.bond_stroops)
+                    .ok_or(JudasError::Overflow)?;
+                counted += 1;
+            }
+        }
+        let whistleblower_payoff = active_bonds
+            .checked_mul(vault.whistleblower_bps as i128)
+            .ok_or(JudasError::Overflow)?
+            / BPS_DENOM;
+        let defection_dominates = whistleblower_payoff > bribe_per_signer;
+        let leverage_bps = if active_bonds > 0 {
+            let total_bribe_destabilized = whistleblower_payoff
+                .checked_mul(vault.threshold_m as i128)
+                .ok_or(JudasError::Overflow)?;
+            ((total_bribe_destabilized
+                .checked_mul(BPS_DENOM)
+                .ok_or(JudasError::Overflow)?)
+                / active_bonds) as u64
+        } else {
+            0
+        };
+        Ok(BribeInstabilityReport {
+            committee_id,
+            threshold_m: vault.threshold_m,
+            slashed_pool_stroops: active_bonds,
+            whistleblower_payoff,
+            bribe_per_signer,
+            defection_dominates,
+            leverage_bps,
+        })
+    }
+
     pub fn get_committee(env: Env, committee_id: u64) -> Result<CommitteeVault, JudasError> {
         Self::load_committee(&env, committee_id)
     }
@@ -606,6 +761,11 @@ impl JudasVaultContract {
         GlobalStats {
             committee_count: env.storage().instance().get(&DataKey::NextCommitteeId).unwrap_or(0),
             betrayal_count: env.storage().instance().get(&DataKey::NextBetrayalId).unwrap_or(0),
+            oracle_slashes_count: env
+                .storage()
+                .instance()
+                .get(&DataKey::OracleSlashesCount)
+                .unwrap_or(0),
             claimed_bounty_count: env.storage().instance().get(&DataKey::ClaimedCount).unwrap_or(0),
             total_slashed_stroops: env.storage().instance().get(&DataKey::TotalSlashed).unwrap_or(0),
             total_bounties_paid: env

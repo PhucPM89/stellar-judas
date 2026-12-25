@@ -33,7 +33,7 @@ async function friendbot(pubKey) {
   }
 }
 
-function deployWasmViaCli(wasmRelPath, secretKey, label, saltHex) {
+function deployWasmViaCli(wasmRelPath, secretKey, label, saltHex, ctorArgs = []) {
   const wasmPath = path.join(ROOT, wasmRelPath);
   const args = [
     "contract",
@@ -46,6 +46,7 @@ function deployWasmViaCli(wasmRelPath, secretKey, label, saltHex) {
     "testnet",
   ];
   if (saltHex) args.push("--salt", saltHex);
+  if (ctorArgs.length > 0) args.push("--", ...ctorArgs);
   const out = execFileSync(STELLAR_BIN, args, { encoding: "utf8" }).trim();
   const lines = out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const cid = lines[lines.length - 1];
@@ -68,7 +69,7 @@ async function simRead(contractId, method, args, sourcePub) {
 
 async function invoke(contractId, method, args, signer, desc) {
   const acc = await server.getAccount(signer.publicKey());
-  const tx = new TransactionBuilder(acc, { fee: "1000000", networkPassphrase: Networks.TESTNET })
+  const tx = new TransactionBuilder(acc, { fee: "1500000", networkPassphrase: Networks.TESTNET })
     .addOperation(new Contract(contractId).call(method, ...args))
     .setTimeout(60)
     .build();
@@ -79,7 +80,7 @@ async function invoke(contractId, method, args, signer, desc) {
     throw new Error(`[${desc}] sendTransaction ERROR: ${JSON.stringify(sendRes.errorResult)}`);
   }
   let getRes = await server.getTransaction(sendRes.hash);
-  for (let i = 0; i < 30 && getRes.status === "NOT_FOUND"; i++) {
+  for (let i = 0; i < 35 && getRes.status === "NOT_FOUND"; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     getRes = await server.getTransaction(sendRes.hash);
   }
@@ -125,7 +126,6 @@ async function main() {
   const anonClaimer = s.anonClaimerSecret ? Keypair.fromSecret(s.anonClaimerSecret) : Keypair.random();
   const attackerDest = s.attackerDestSecret ? Keypair.fromSecret(s.attackerDestSecret) : Keypair.random();
 
-  // Intentionally public Testnet demo committee keys (0 privilege) for interactive Judge Bribe/Betrayal Arena
   const demoS0 = s.demoSigner0Secret ? Keypair.fromSecret(s.demoSigner0Secret) : Keypair.random();
   const demoS1 = s.demoSigner1Secret ? Keypair.fromSecret(s.demoSigner1Secret) : Keypair.random();
   const demoS2 = s.demoSigner2Secret ? Keypair.fromSecret(s.demoSigner2Secret) : Keypair.random();
@@ -155,11 +155,20 @@ async function main() {
     friendbot(attackerDest.publicKey()),
   ]);
 
-  const saltHex = "44" + Date.now().toString(16).padStart(62, "0");
-  const wasmRel = "target/wasm32v1-none/release/judas_vault.wasm";
-  const judasId = deployWasmViaCli(wasmRel, funder.secret(), "JudasVault (Anti-Collusion + BN254 Stealth)", saltHex);
-  const wasmSize = fs.statSync(path.join(ROOT, wasmRel)).size;
+  const saltBase = Date.now().toString(16).padStart(64, "0");
+  const vaultWasmRel = "target/wasm32v1-none/release/judas_vault.wasm";
+  const acctWasmRel = "target/wasm32v1-none/release/judas_account.wasm";
+  const judasId = deployWasmViaCli(
+    vaultWasmRel,
+    funder.secret(),
+    "JudasVault v2.0 (SEP-40 Oracle Equivocation + BN254 Stealth)",
+    "44" + saltBase.slice(2)
+  );
+  const vaultSize = fs.statSync(path.join(ROOT, vaultWasmRel)).size;
 
+  const pk0Hex = Buffer.from(demoS0.rawPublicKey()).toString("hex");
+  const pk1Hex = Buffer.from(demoS1.rawPublicKey()).toString("hex");
+  const pk2Hex = Buffer.from(demoS2.rawPublicKey()).toString("hex");
   const pksSc = vecSc([bytes(demoS0.rawPublicKey()), bytes(demoS1.rawPublicKey()), bytes(demoS2.rawPublicKey())]);
   const txs = [];
 
@@ -174,28 +183,18 @@ async function main() {
       addr(guardian.publicKey()),
       pksSc,
       u32(2),
-      i128(100_000_000), // 10 XLM bond per signer (30 XLM bonded)
-      i128(300_000_000), // 30 XLM treasury protected
-      u32(8000), // 80% anonymous whistleblower bounty
+      i128(100_000_000),
+      i128(300_000_000),
+      u32(8000),
     ],
     funder,
     "Create Committee #1 (2-of-3 Bridge · 30 XLM Bonds + 30 XLM Treasury)"
   );
   txs.push(c1.record);
 
-  const bribeMsg1 = await simRead(
-    judasId,
-    "preview_bribe_payload",
-    [u64(1), u64(7), addr(attackerDest.publicKey()), i128(300_000_000)],
-    funder.publicKey()
-  );
-  const secret1 = crypto.createHash("sha256").update("Judas:Genesis:Whistleblower:Secret:1").digest();
-  const commit1 = await simRead(
-    judasId,
-    "compute_stealth_commitment",
-    [bytes(secret1), addr(anonClaimer.publicKey())],
-    funder.publicKey()
-  );
+  const bribeMsg1 = await simRead(judasId, "preview_bribe_payload", [u64(1), u64(7), addr(attackerDest.publicKey()), i128(300_000_000)], funder.publicKey());
+  const secret1 = crypto.createHash("sha256").update("Judas:v2:Genesis:Secret:1").digest();
+  const commit1 = await simRead(judasId, "compute_stealth_commitment", [bytes(secret1), addr(anonClaimer.publicKey())], funder.publicKey());
   const ev1 = vecSc([
     sigStruct(0, demoS0.sign(Buffer.from(bribeMsg1))),
     sigStruct(1, demoS1.sign(Buffer.from(bribeMsg1))),
@@ -206,7 +205,7 @@ async function main() {
     "betray_collusion",
     [u64(1), u64(7), addr(attackerDest.publicKey()), i128(300_000_000), ev1, bytes(commit1)],
     funder,
-    "Judas Betrayal on Committee #1: Freeze 30 XLM Treasury, Slash 20 XLM Cartel Bonds, Lock 16 XLM in BN254 Stealth Commitment"
+    "Committee #1 · Cartel Betrayal: Freeze 30 XLM Treasury, Slash 20 XLM Bonds, Lock 16 XLM Stealth"
   );
   txs.push(bet1.record);
 
@@ -215,67 +214,101 @@ async function main() {
     "claim_anonymous_bounty",
     [u64(1), bytes(secret1), addr(anonClaimer.publicKey())],
     anonClaimer,
-    "Anonymous Whistleblower claims 16.00 XLM from zero-history wallet via native Protocol 25 BN254 G1 MSM!"
+    "Committee #1 · Anonymous Whistleblower claims 16.00 XLM via Native BN254 G1 MSM!"
   );
   txs.push(claim1.record);
 
-  // 2. Committee #2: Live Double-Sign Equivocation Slash Proof!
+  // 2. Committee #2: v2.0 LIVE SEP-40 ORACLE PRICE EQUIVOCATION SLASH + JudasMultisigAccount ATOMIC FREEZE!
   const c2 = await invoke(
     judasId,
     "create_committee",
     [
       addr(funder.publicKey()),
       addr(XLM_SAC),
-      str("Committee #2 · Oracle Equivocation Slash Proof"),
+      str("Committee #2 · SEP-40 Reflector Oracle Equivocation Guard"),
       addr(guardian.publicKey()),
       pksSc,
       u32(2),
-      i128(50_000_000), // 5 XLM bond per signer
-      i128(150_000_000), // 15 XLM treasury
+      i128(80_000_000), // 8 XLM bond per signer
+      i128(200_000_000), // 20 XLM protected Blend/Oracle treasury
       u32(8000),
     ],
     funder,
-    "Create Committee #2 (2-of-3 Oracle · 15 XLM Bonds + 15 XLM Treasury)"
+    "v2.0 · Create Committee #2 (SEP-40 Oracle Guard · 24 XLM Bonds + 20 XLM Treasury)"
   );
   txs.push(c2.record);
 
-  const hashA = crypto.createHash("sha256").update("XLM_USD_PRICE_0.25").digest();
-  const hashB = crypto.createHash("sha256").update("XLM_USD_PRICE_9.99_MANIPULATED").digest();
-  const voteA = await simRead(judasId, "preview_epoch_vote", [u64(2), u64(42), bytes(hashA)], funder.publicKey());
-  const voteB = await simRead(judasId, "preview_epoch_vote", [u64(2), u64(42), bytes(hashB)], funder.publicKey());
-  const secret2 = crypto.createHash("sha256").update("Judas:Equivocation:Secret:2").digest();
-  const commit2 = await simRead(
-    judasId,
-    "compute_stealth_commitment",
-    [bytes(secret2), addr(anonClaimer.publicKey())],
-    funder.publicKey()
+  // Deploy native CustomAccountInterface JudasMultisigAccount bound to Committee #2!
+  const judasAcctId = deployWasmViaCli(
+    acctWasmRel,
+    funder.secret(),
+    "JudasMultisigAccount v2.0 (CustomAccountInterface Atomic Betrayal Freeze)",
+    "55" + saltBase.slice(2),
+    [
+      "--judas_vault",
+      judasId,
+      "--committee_id",
+      "2",
+      "--threshold_m",
+      "2",
+      "--signer_pks",
+      JSON.stringify([pk0Hex, pk1Hex, pk2Hex]),
+    ]
   );
-  const eq2 = await invoke(
+  const acctSize = fs.statSync(path.join(ROOT, acctWasmRel)).size;
+
+  const frozenBefore = await simRead(judasAcctId, "check_live_freeze", [], funder.publicKey());
+  console.log("🔐 JudasMultisigAccount (__check_auth) freeze status BEFORE SEP-40 betrayal:", frozenBefore);
+
+  // Signer #2 signs TWO conflicting SEP-40 prices for BLND/USDC at the exact same timestamp!
+  const ts = 1_766_600_777n;
+  const priceA = 1_400_000n; // $0.14 honest price
+  const priceB = 140_000_000n; // $14.00 manipulated Blend/YieldBlox attack price
+  const sepMsgA = await simRead(judasId, "preview_sep40_oracle_price", [u64(2), str("BLND/USDC"), u64(ts), i128(priceA)], funder.publicKey());
+  const sepMsgB = await simRead(judasId, "preview_sep40_oracle_price", [u64(2), str("BLND/USDC"), u64(ts), i128(priceB)], funder.publicKey());
+  const secret2 = crypto.createHash("sha256").update("Judas:v2:SEP40:Oracle:Secret:2").digest();
+  const commit2 = await simRead(judasId, "compute_stealth_commitment", [bytes(secret2), addr(anonClaimer.publicKey())], funder.publicKey());
+
+  const sepSlash = await invoke(
     judasId,
-    "betray_equivocation",
+    "betray_oracle_price_equivocation",
     [
       u64(2),
-      u64(42),
       u32(2),
-      bytes(hashA),
-      bytes(demoS2.sign(Buffer.from(voteA))),
-      bytes(hashB),
-      bytes(demoS2.sign(Buffer.from(voteB))),
+      str("BLND/USDC"),
+      u64(ts),
+      i128(priceA),
+      bytes(demoS2.sign(Buffer.from(sepMsgA))),
+      i128(priceB),
+      bytes(demoS2.sign(Buffer.from(sepMsgB))),
       bytes(commit2),
     ],
     funder,
-    "Equivocation Slash on Committee #2: Signer #2 double-signed Oracle Epoch #42 -> 5 XLM Slashed (4 XLM Stealth Bounty)"
+    "v2.0 · LIVE SEP-40 Oracle Price Equivocation Slash (BLND/USDC $0.14 vs $14.00) -> 8 XLM Slashed + Atomic Multisig Freeze!"
   );
-  txs.push(eq2.record);
+  txs.push(sepSlash.record);
 
-  // 3. Committee #3: Active Live Judge Interactive Bribe & Betrayal Arena!
+  const frozenAfter = await simRead(judasAcctId, "check_live_freeze", [], funder.publicKey());
+  console.log("❄️  JudasMultisigAccount (__check_auth) freeze status AFTER SEP-40 betrayal:", frozenAfter);
+  if (frozenAfter !== true) throw new Error("Expected JudasMultisigAccount to be frozen atomically!");
+
+  const claim2 = await invoke(
+    judasId,
+    "claim_anonymous_bounty",
+    [u64(2), bytes(secret2), addr(anonClaimer.publicKey())],
+    anonClaimer,
+    "v2.0 · Anonymous Oracle Whistleblower claims 6.40 XLM via Native BN254 G1 Pedersen Opening!"
+  );
+  txs.push(claim2.record);
+
+  // 3. Committee #3: Active Live Judge Interactive Bribe & SEP-40 Arena!
   const c3 = await invoke(
     judasId,
     "create_committee",
     [
       addr(funder.publicKey()),
       addr(XLM_SAC),
-      str("Committee #3 · Live Judge Interactive Bribe Arena"),
+      str("Committee #3 · Live Judge Interactive Bribe & Oracle Arena"),
       addr(guardian.publicKey()),
       pksSc,
       u32(2),
@@ -284,15 +317,16 @@ async function main() {
       u32(8000),
     ],
     funder,
-    "Create Committee #3 (Active Live Judge Interactive Bribe/Betrayal Arena)"
+    "Create Committee #3 (Active Live Judge Interactive Bribe & SEP-40 Arena)"
   );
   txs.push(c3.record);
 
+  const instab = await simRead(judasId, "compute_bribe_instability", [u64(3), i128(60_000_000)], funder.publicKey());
   const sol = await simRead(judasId, "audit_solvency", [addr(XLM_SAC)], funder.publicKey());
   const st = await simRead(judasId, "get_stats", [], funder.publicKey());
 
   const dep = {
-    version: "1.0.0",
+    version: "2.0.0",
     deployedAt: new Date().toISOString(),
     network: "Stellar Protocol 30 Testnet",
     rpcUrl: RPC_URL,
@@ -309,8 +343,23 @@ async function main() {
     ],
     contract: {
       contractId: judasId,
-      wasmSizeBytes: wasmSize,
+      wasmSizeBytes: vaultSize,
       explorerUrl: `https://stellar.expert/explorer/testnet/contract/${judasId}`,
+    },
+    multisigAccount: {
+      contractId: judasAcctId,
+      wasmSizeBytes: acctSize,
+      linkedCommitteeId: 2,
+      frozenBeforeBetrayal: Boolean(frozenBefore),
+      frozenAfterBetrayal: Boolean(frozenAfter),
+      explorerUrl: `https://stellar.expert/explorer/testnet/contract/${judasAcctId}`,
+    },
+    bribeInstabilitySample: {
+      committeeId: Number(instab.committee_id),
+      whistleblowerPayoffStroops: String(instab.whistleblower_payoff),
+      bribePerSignerStroops: String(instab.bribe_per_signer),
+      defectionDominates: Boolean(instab.defection_dominates),
+      leverageBps: Number(instab.leverage_bps),
     },
     solvencySnapshot: {
       liveBalanceStroops: String(sol.live_balance),
@@ -322,6 +371,7 @@ async function main() {
     statsSnapshot: {
       committeeCount: Number(st.committee_count),
       betrayalCount: Number(st.betrayal_count),
+      oracleSlashesCount: Number(st.oracle_slashes_count),
       claimedBountyCount: Number(st.claimed_bounty_count),
       totalSlashedStroops: String(st.total_slashed_stroops),
       totalWhistleblowerPaidStroops: String(st.total_bounties_paid),
@@ -332,12 +382,14 @@ async function main() {
 
   fs.mkdirSync(path.join(ROOT, "deployments"), { recursive: true });
   fs.writeFileSync(path.join(ROOT, "deployments", "testnet.json"), JSON.stringify(dep, null, 2));
-  console.log("\n🗡️ JUDAS LIVE TESTNET DEPLOYMENT COMPLETE!");
-  console.log("   JudasVault:", judasId, `(${wasmSize} B)`);
-  console.log("   Solvency  :", dep.solvencySnapshot);
+  console.log("\n🗡️ JUDAS v2.0 LIVE TESTNET DEPLOYMENT COMPLETE!");
+  console.log("   JudasVault          :", judasId, `(${vaultSize} B)`);
+  console.log("   JudasMultisigAccount:", judasAcctId, `(${acctSize} B · __check_auth)`);
+  console.log("   Stats               :", dep.statsSnapshot);
+  console.log("   Solvency            :", dep.solvencySnapshot);
 }
 
 main().catch((e) => {
-  console.error("❌ JUDAS DEPLOY FAILED:", e);
+  console.error("❌ JUDAS v2.0 DEPLOY FAILED:", e);
   process.exit(1);
 });

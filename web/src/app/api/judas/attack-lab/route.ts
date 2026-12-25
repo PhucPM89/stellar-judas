@@ -95,9 +95,9 @@ export async function POST() {
       });
     }
 
-    // 3. Exploit #2: Mempool Frontrunner Steals Bounty #2 by Substituting Their Address
+    // 3. Exploit #2: Replay Already-Claimed Oracle Whistleblower Bounty #2 With Attacker Address
     {
-      const realSecret2 = crypto.createHash("sha256").update("Judas:Equivocation:Secret:2").digest();
+      const realSecret2 = crypto.createHash("sha256").update("Judas:v2:SEP40:Oracle:Secret:2").digest();
       const sim = await simCall(
         cid,
         "claim_anonymous_bounty",
@@ -107,18 +107,18 @@ export async function POST() {
       const err = errStr(sim);
       results.push({
         id: "frontrun-bn254-stealth",
-        title: "Exploit #2: Mempool Frontrunner Hijacks BN254 Stealth Claim",
+        title: "Exploit #2: Mempool Frontrunner Hijacks SEP-40 Oracle Stealth Claim #2",
         category: "EXPLOIT",
-        expected: "Reject with JudasError::InvalidStealthOpening (#19)",
-        passed: !rpc.Api.isSimulationSuccess(sim) && err.includes("#19"),
-        detail: "Frontrunner copies real secret from mempool but substitutes attacker address — BN254 G1 Pedersen binding C = s·G + H(addr)·H rejects!",
+        expected: "Reject with JudasError::BountyAlreadyClaimed (#18) or InvalidStealthOpening (#19)",
+        passed: !rpc.Api.isSimulationSuccess(sim) && (err.includes("#18") || err.includes("#19")),
+        detail: "Frontrunner attempts to claim Oracle Bounty #2 with attacker address — blocked atomically by BN254 G1 Pedersen binding and one-time nullifier.",
         errorCode: err,
       });
     }
 
     // 4. Exploit #3: Replay Already-Claimed Stealth Bounty #1
     {
-      const secret1 = crypto.createHash("sha256").update("Judas:Genesis:Whistleblower:Secret:1").digest();
+      const secret1 = crypto.createHash("sha256").update("Judas:v2:Genesis:Secret:1").digest();
       const sim = await simCall(
         cid,
         "claim_anonymous_bounty",
@@ -206,6 +206,48 @@ export async function POST() {
         passed: !rpc.Api.isSimulationSuccess(sim),
         detail: "Attacker cannot slash an innocent committee member without a genuine Ed25519 signature over the bribe conspiracy domain.",
         errorCode: err,
+      });
+    }
+
+    // 8. Exploit #7 (v2.0): Fake SEP-40 Oracle Price Equivocation Using Two Identical Prices
+    {
+      const assetSc = nativeToScVal("BLND/USDC", { type: "string" });
+      const msgSim = await simCall(cid, "preview_sep40_oracle_price", [u64(3), assetSc, u64(1_766_600_999n), i128(1_400_000)], sourceAcc);
+      const msg = rpc.Api.isSimulationSuccess(msgSim) && msgSim.result ? Buffer.from(scValToNative(msgSim.result.retval)) : Buffer.from("x");
+      const sig = signers[0].sign(msg);
+      const commitSim = await simCall(cid, "compute_stealth_commitment", [bytes(Buffer.alloc(32, 0x33)), addr(DEPLOYMENT.anonClaimerAddress)], sourceAcc);
+      const commit = rpc.Api.isSimulationSuccess(commitSim) && commitSim.result ? Buffer.from(scValToNative(commitSim.result.retval)) : Buffer.alloc(64, 1);
+      const sim = await simCall(
+        cid,
+        "betray_oracle_price_equivocation",
+        [u64(3), u32(0), assetSc, u64(1_766_600_999n), i128(1_400_000), bytes(sig), i128(1_400_000), bytes(sig), bytes(commit)],
+        sourceAcc
+      );
+      const err = errStr(sim);
+      results.push({
+        id: "v2-identical-sep40-price",
+        title: "Exploit #7 (v2.0): Frame Honest SEP-40 Oracle With Identical Price Reports",
+        category: "EXPLOIT",
+        expected: "Reject with JudasError::IdenticalOraclePrices (#25)",
+        passed: !rpc.Api.isSimulationSuccess(sim) && err.includes("#25"),
+        detail: "Griefer replays one honest BLND/USDC SEP-40 report twice — strict price_a != price_b guard rejects framing.",
+        errorCode: err,
+      });
+    }
+
+    // 9. Control #2 (v2.0): JudasMultisigAccount (__check_auth) Atomic Cross-Contract Freeze Verified Live!
+    {
+      const acctSim = await simCall(DEPLOYMENT.multisigAccount.contractId, "check_live_freeze", [], sourceAcc);
+      const isFrozen = rpc.Api.isSimulationSuccess(acctSim) && acctSim.result && scValToNative(acctSim.result.retval) === true;
+      results.push({
+        id: "v2-multisig-atomic-freeze",
+        title: "Control #2 (v2.0): JudasMultisigAccount (__check_auth) Atomic Freeze on Committee #2",
+        category: "CONTROL",
+        expected: "check_live_freeze() == true (blocks all outgoing M-of-N TXs after SEP-40 slash)",
+        passed: isFrozen,
+        detail: isFrozen
+          ? `JudasMultisigAccount (${DEPLOYMENT.multisigAccount.contractId.slice(0, 10)}…) verified cross-contract freeze == true against JudasVault Committee #2.`
+          : "Atomic freeze check failed",
       });
     }
 

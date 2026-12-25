@@ -125,7 +125,7 @@ export default function HomePage() {
             />
             <span className="text-sm font-semibold tracking-wider text-white">JUDAS</span>
             <span className="hidden rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 mono text-[10px] font-medium text-amber-300 xl:inline-block">
-              BN254 v1.0
+              v2.0 · SEP-40
             </span>
           </button>
 
@@ -200,12 +200,10 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-7 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                Every M-of-N multisig, bridge, and oracle committee dies to covert bribery. JUDAS turns every
-                conspiracy into a fatal Prisoner&apos;s Dilemma: any single bribed signer submits the colluding
-                Ed25519 signatures + an unlinkable{" "}
-                <strong className="font-medium text-sky-300">Protocol 25 BN254 G1 Pedersen Commitment</strong> —
-                freezing the treasury, slashing <strong className="font-medium text-amber-300">100% of cartel bonds</strong>,
-                and paying <strong className="font-medium text-white">80% anonymously</strong> to a fresh zero-history wallet.
+                Every M-of-N multisig, bridge, and SEP-40 oracle dies to covert bribery (like Stellar&apos;s $10.8M YieldBlox exploit).
+                JUDAS v2.0 combines <strong className="font-medium text-amber-300">SEP-40 Oracle Price Equivocation Fraud Proofs</strong>,
+                a native <strong className="font-medium text-white">JudasMultisigAccount (__check_auth) Atomic Freeze</strong>, and{" "}
+                <strong className="font-medium text-sky-300">Protocol 25 BN254 G1 Pedersen Stealth Bounties</strong> paying 80% anonymously.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center gap-3.5">
@@ -226,7 +224,7 @@ export default function HomePage() {
                   onClick={() => navigate("attack")}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/[0.08]"
                 >
-                  Run 7-Vector Attack Lab
+                  Run 9-Vector Attack Lab
                 </button>
               </div>
 
@@ -235,25 +233,25 @@ export default function HomePage() {
                 <div>
                   <div className="text-xs text-slate-400">Live Treasury Frozen &amp; Saved</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-amber-300 sm:text-3xl">
-                    {(state?.stats.totalTreasuryProtectedXlm ?? 45).toFixed(1)} <span className="text-sm text-slate-400">XLM</span>
+                    {(state?.stats.totalTreasuryProtectedXlm ?? 50).toFixed(1)} <span className="text-sm text-slate-400">XLM</span>
                   </div>
                 </div>
                 <div>
                   <div className="text-xs text-slate-400">Anonymous BN254 Claims Paid</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-sky-300 sm:text-3xl">
-                    {(state?.stats.totalBountiesPaidXlm ?? 16).toFixed(1)} <span className="text-sm text-slate-400">XLM</span>
+                    {(state?.stats.totalBountiesPaidXlm ?? 22.4).toFixed(1)} <span className="text-sm text-slate-400">XLM</span>
                   </div>
                 </div>
                 <div>
                   <div className="text-xs text-slate-400">Attack Lab / Rust Tests</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    7/7 · 16 PASS
+                    9/9 · 23 PASS
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">JudasVault WASM / Solvency Drift</div>
+                  <div className="text-xs text-slate-400">2 Contracts / Solvency Drift</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    23 KB · 0 XLM
+                    35 KB · 0 XLM
                   </div>
                 </div>
               </div>

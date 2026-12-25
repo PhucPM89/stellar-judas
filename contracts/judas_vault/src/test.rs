@@ -461,3 +461,143 @@ fn test_16_global_stats_track_protected_treasury_and_paid_bounties() {
     assert_eq!(st.total_bounties_paid, 240_000_000);
     assert_eq!(st.total_treasury_protected, 500_000_000);
 }
+
+// =========================================================================
+// JUDAS v2.0 TESTS (SEP-40 Oracle Price Equivocation + Bribe Instability + Freeze)
+// =========================================================================
+
+#[test]
+fn test_17_v2_sep40_oracle_price_equivocation_slashes_bond_and_locks_stealth_bounty() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let anon = Address::generate(&h.env);
+    let asset = String::from_str(&h.env, "BLND/USDC");
+    let ts: u64 = 1_766_600_123;
+
+    // Oracle signer #2 signs two conflicting SEP-40 prices ($0.14 vs $14.00) at the same timestamp!
+    let msg_a = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &1_400_000);
+    let msg_b = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &140_000_000);
+    let secret = BytesN::from_array(&h.env, &[0x91; 32]);
+    let commitment = h.client.compute_stealth_commitment(&secret, &anon);
+
+    assert!(!h.client.is_committee_frozen(&cid));
+    let bounty = h.client.betray_oracle_price_equivocation(
+        &cid,
+        &2,
+        &asset,
+        &ts,
+        &1_400_000,
+        &sign_bytes(&h.env, &h.signers[2].0, &msg_a),
+        &140_000_000,
+        &sign_bytes(&h.env, &h.signers[2].0, &msg_b),
+        &commitment,
+    );
+
+    assert_eq!(bounty.betrayal_kind, 3);
+    assert_eq!(bounty.total_slashed_stroops, 100_000_000);
+    assert_eq!(bounty.whistleblower_reward, 80_000_000);
+    assert_eq!(bounty.victim_compensation, 20_000_000);
+    assert!(h.client.is_committee_frozen(&cid));
+    assert_eq!(h.client.get_stats().oracle_slashes_count, 1);
+
+    // Anonymous whistleblower claims 80% via BN254 G1 Pedersen opening
+    let paid = h.client.claim_anonymous_bounty(&bounty.id, &secret, &anon);
+    assert_eq!(paid, 80_000_000);
+    assert_eq!(h.token.balance(&anon), 80_000_000);
+    assert!(h.client.audit_solvency(&h.token_id).is_solvent);
+}
+
+#[test]
+fn test_18_v2_attack_identical_sep40_oracle_prices_rejected() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let anon = Address::generate(&h.env);
+    let asset = String::from_str(&h.env, "XLM/USDC");
+    let ts: u64 = 1_766_600_200;
+    let msg = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &2_500_000);
+    let sig = sign_bytes(&h.env, &h.signers[0].0, &msg);
+    let commit = h
+        .client
+        .compute_stealth_commitment(&BytesN::from_array(&h.env, &[0x12; 32]), &anon);
+
+    let res = h.client.try_betray_oracle_price_equivocation(
+        &cid, &0, &asset, &ts, &2_500_000, &sig, &2_500_000, &sig, &commit,
+    );
+    assert_eq!(res, Err(Ok(JudasError::IdenticalOraclePrices)));
+}
+
+#[test]
+fn test_19_v2_attack_double_slash_oracle_signer_rejected() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let anon = Address::generate(&h.env);
+    let asset = String::from_str(&h.env, "XLM/USDC");
+    let ts: u64 = 1_766_600_300;
+    let msg_a = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &2_500_000);
+    let msg_b = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &9_900_000);
+    let sig_a = sign_bytes(&h.env, &h.signers[1].0, &msg_a);
+    let sig_b = sign_bytes(&h.env, &h.signers[1].0, &msg_b);
+    let commit = h
+        .client
+        .compute_stealth_commitment(&BytesN::from_array(&h.env, &[0x34; 32]), &anon);
+
+    h.client.betray_oracle_price_equivocation(
+        &cid, &1, &asset, &ts, &2_500_000, &sig_a, &9_900_000, &sig_b, &commit,
+    );
+    // Second slash on same signer MUST fail!
+    let res = h.client.try_betray_oracle_price_equivocation(
+        &cid, &1, &asset, &ts, &2_500_000, &sig_a, &9_900_000, &sig_b, &commit,
+    );
+    assert_eq!(res, Err(Ok(JudasError::SignerAlreadySlashed)));
+}
+
+#[test]
+fn test_20_v2_asymmetric_bribe_instability_proves_defection_dominance() {
+    let h = setup();
+    let cid = default_committee(&h); // 2-of-3, 10 XLM bond each, 80% whistleblower share -> 0.80 * 20 = 16 XLM payoff!
+
+    // Bribe of 12 XLM per signer (< 16 XLM whistleblower payoff) -> Defection DOMINATES!
+    let rep_unstable = h.client.compute_bribe_instability(&cid, &120_000_000);
+    assert_eq!(rep_unstable.threshold_m, 2);
+    assert_eq!(rep_unstable.slashed_pool_stroops, 200_000_000);
+    assert_eq!(rep_unstable.whistleblower_payoff, 160_000_000);
+    assert!(rep_unstable.defection_dominates);
+    assert_eq!(rep_unstable.leverage_bps, 16_000); // 1.60x total bribe destabilized per unit of quorum bond
+
+    // Bribe of 20 XLM per signer (> 16 XLM) -> Cartel could survive without raising bond
+    let rep_safe = h.client.compute_bribe_instability(&cid, &200_000_000);
+    assert!(!rep_safe.defection_dominates);
+}
+
+#[test]
+fn test_21_v2_attack_zero_bribe_rejected_and_missing_committee_fails_closed() {
+    let h = setup();
+    let cid = default_committee(&h);
+    assert_eq!(
+        h.client.try_compute_bribe_instability(&cid, &0),
+        Err(Ok(JudasError::InvalidBribeAmount))
+    );
+    // Non-existent committee fails closed (frozen = true) for JudusMultisigAccount safety!
+    assert!(h.client.is_committee_frozen(&999));
+}
+
+#[test]
+#[should_panic]
+fn test_22_v2_attack_forged_sep40_oracle_sig_traps_host() {
+    let h = setup();
+    let cid = default_committee(&h);
+    let anon = Address::generate(&h.env);
+    let asset = String::from_str(&h.env, "USDC/XLM");
+    let ts: u64 = 1_766_600_400;
+    let msg_a = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &10_000_000);
+    let msg_b = h.client.preview_sep40_oracle_price(&cid, &asset, &ts, &12_000_000);
+    // Sign msg_b with WRONG signer key (signer 0 instead of signer 1)
+    let sig_a = sign_bytes(&h.env, &h.signers[1].0, &msg_a);
+    let bad_sig_b = sign_bytes(&h.env, &h.signers[0].0, &msg_b);
+    let commit = h
+        .client
+        .compute_stealth_commitment(&BytesN::from_array(&h.env, &[0x56; 32]), &anon);
+    h.client.betray_oracle_price_equivocation(
+        &cid, &1, &asset, &ts, &10_000_000, &sig_a, &12_000_000, &bad_sig_b, &commit,
+    );
+}

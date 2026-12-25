@@ -1,50 +1,27 @@
-# JUDAS — DoraHacks Submission Pack (Stellar Hacks: Full Orbit)
+# JUDAS v2.0 — SEP-40 Oracle Equivocation Defense, Native Anti-Collusion Multisig (__check_auth) & BN254 G1 Stealth Bounties on Stellar Protocol 30
 
-## BUIDL Name
-JUDAS
+**Live Production App:** https://stellar-judas.vercel.app  
+**Demo Video:** https://youtu.be/RjVtZexRVtY  
+**GitHub Repository:** https://github.com/PhucPM89/stellar-judas  
+**Live Protocol 30 Contracts:**
+- `JudasVault v2.0` (`28,856 B` WASM · 17 fns): `CDMWE2ASKZMBTF4UF643SO3S6MQ2FXKQ4GG6NXJU5FXHHTZ24I4K67XM`
+- `JudasMultisigAccount v2.0` (`6,391 B` WASM · `CustomAccountInterface::__check_auth`): `CCV6PJF2GTKY7ZA64PBUH7Z2NAIGTGRG3A4F4OD2IBEF2HV24LHMLIAM`
 
-## Vision / Tagline (<= 256 chars)
-Cryptographic Anti-Collusion & Bribe-Destroyer for Multisigs, Oracles & Bridges on Stellar Protocol 30: any bribed signer can betray the cartel, freeze the treasury, slash 100% of bonds, and claim 80% anonymously via native BN254 G1 Pedersen Stealth Commitments.
+## Problem Statement
+M-of-N multisigs, bridges, and SEP-40 oracle committees fail catastrophically under covert bribery or single-oracle price manipulation (such as Stellar's $10.8M YieldBlox/Blend oracle exploit). Standard multisigs offer zero incentive for a bribed participant to blow the whistle safely and anonymously.
 
-## Live Demo URL
-https://stellar-judas.vercel.app
+## Architecture & First-Principles Breakthrough (JUDAS v2.0)
+1. **SEP-40 Oracle Price Equivocation Fraud Proofs (`betray_oracle_price_equivocation`):** Zero synthetic bribe strings — real SEP-40 oracle signers who sign two conflicting prices (`price_a != price_b`) for the same `(asset_code, timestamp)` lose 100% of their bond immediately, locking 80% behind a **Protocol 25 BN254 G1 Pedersen Stealth Commitment** (`env.crypto().bn254().g1_msm`).
+2. **Native Soroban `JudasMultisigAccount` (`CustomAccountInterface::__check_auth`):** Executes live cross-contract `is_committee_frozen(committee_id)` checks on every outgoing transaction — atomically blocking ALL outgoing M-of-N spends (`FrozenByBetrayal`) the millisecond betrayal or SEP-40 equivocation triggers.
+3. **On-Chain Asymmetric Bribe Instability (`compute_bribe_instability`):** Proves mathematically when `0.80 × M × bond > bribe_per_signer` so defection is the unique dominant strategy, backed by unlinkable frontrun-proof BN254 G1 stealth payouts.
 
-## GitHub Repository
-https://github.com/PhucPM89/stellar-judas
+## Verified Live Protocol 30 Testnet Proofs
+- **Cartel Betrayal + Treasury Freeze (Ledger `#6432483`):** `https://stellar.expert/explorer/testnet/tx/74ddeaa9290f5b7f7e22cf492e69f3fe51f557a0da01f7768e809f412dfebea8`
+- **Anonymous Whistleblower BN254 G1 Stealth Claim — 16.00 XLM (Ledger `#6432484`):** `https://stellar.expert/explorer/testnet/tx/afb6279ebe24d73c24f792a382b90213387d1a5f4900d73c91260442c9b2958c`
+- **LIVE SEP-40 Oracle Price Equivocation Slash + Atomic `JudasMultisigAccount` Freeze (Ledger `#6432489`):** `https://stellar.expert/explorer/testnet/tx/48ad589ef69fe8fd91c61fa7a90e4f9b71b85f795e142551eef86b938d8906f6`
+- **Anonymous Oracle Whistleblower BN254 G1 Stealth Claim — 6.40 XLM (Ledger `#6432490`):** `https://stellar.expert/explorer/testnet/tx/68082bdd4c7f5203da44ad58f01903756308f051b5178612cc75a3453ff58ce3`
 
-## Demo Video (Unlisted YouTube)
-https://youtu.be/RjVtZexRVtY
-
-## Project Description (Markdown)
-### First-Principles Breakthrough: Unstable Bribe Cartels
-Every M-of-N multisig, cross-chain bridge, and price oracle dies silently to covert bribery. Naive slashing fails because a whistleblower must expose their identity to collect a reward, inviting retaliation.
-
-**JUDAS** makes bribery mathematically irrational using **Protocol 25 Native `BN254` Elliptic-Curve Cryptography** on Stellar Protocol 30:
-
-1. **Bonded M-of-N Committee (`create_committee`)**: Each of the `N` signers locks a slashable XLM bond alongside the protected treasury.
-2. **Self-Incriminating Betrayal (`betray_collusion` / `betray_equivocation`)**: Any single conspirator submits off-chain colluding Ed25519 signatures (or double-signed conflicting `EPOCH_VOTE` oracle signatures requiring zero special bribe domain) together with an **information-theoretically hiding BN254 G1 Pedersen Commitment**:
-   `C = secret * G + SHA-256(fresh_recipient) * H`
-   (where `H` is a Nothing-Up-My-Sleeve BN254 G1 generator with unknown discrete log, verified on-chain via `env.crypto().bn254().g1_is_on_curve()`).
-   - Freezes the multisig treasury immediately (`FrozenByBetrayal`).
-   - Slashes **100% of every colluding signer's bond**.
-   - Locks **80%** for the anonymous whistleblower and pays **20%** to victim recovery.
-3. **Frontrun-Proof Unlinkable Claim (`claim_anonymous_bounty`)**: Later, from a brand-new zero-history Stellar address, the whistleblower reveals `(secret, fresh_recipient)`. Native Protocol 25 `bn254().g1_msm()` verifies the opening on-chain and pays out `80%` — **the briber NEVER learns which signer betrayed them**, and mempool frontrunners cannot substitute their address.
-
-### Live Verifiable Proofs on Stellar Protocol 30 Testnet & Public Mainnet
-- **Live Web App (Betrayal Arena + Mainnet Multisig X-Ray):** https://stellar-judas.vercel.app
-- **1080p Demo Video (Unlisted YouTube):** https://youtu.be/RjVtZexRVtY
-- **Source Code (MIT · 16/16 Rust Tests):** https://github.com/PhucPM89/stellar-judas
-- **`JudasVault` Contract (`23,049 B` · 13 exported fns · Protocol 25 BN254):** `CCIIMSQKGQJA4HWRGYIFZYMRNK7YM3BUA4YHY44DDN2MSOWB7MDF4ZWE`
-- **Genesis Betrayal (#1):** `b239b13746088122c6749792511e16e23108b473d620e982720401b1a151aa36` (`30.00 XLM` Treasury Frozen, `20.00 XLM` Cartel Slashed, `16.00 XLM` Locked in BN254 Stealth Commitment)
-- **Anonymous BN254 G1 MSM Claim (#1):** `e4e0bbdadf9bc44dee48d83467947e48e7a4e66a567d868dbe7c5bce6d386cd5` (`+16.00 XLM` paid to unlinkable zero-history wallet)
-- **Oracle Double-Sign Equivocation Slash (#2):** `cd724590cb00dd25e40af4eeb682a7ca3edb008af7656330a09a65185cfda035` (`5.00 XLM` slashed, `4.00 XLM` Stealth Bounty)
-- **Live Vault Solvency:** `100% SOLVENT` (`173.00 XLM` accounted · `90.00 XLM` treasury protected · `28.00 XLM` BN254 stealth claims paid · `0` stroops drift)
-- **16/16 Rust Unit & Adversarial Tests PASS · 7/7 Live On-Chain Attack Lab Guards · Live Stellar Mainnet Multisig X-Ray (Circle USDC 2-of-4, SDF, Aquarius, Coinbase).**
-
-### Independent Zero-Key Verification (30 Seconds)
-```bash
-git clone https://github.com/PhucPM89/stellar-judas.git
-cd stellar-judas
-cargo test --workspace              # 16/16 Rust unit & adversarial tests (0 warnings)
-cd scripts && node verify-live.mjs  # Zero-key live Protocol 30 Testnet audit
-```
+## Verification Suite
+- `cargo test --workspace` -> **23/23 PASS** across 2 crates (`0` warnings)
+- `node scripts/verify-live.mjs` -> **100% PASS** (`0` stroops solvency drift, `JudasMultisigAccount` atomic freeze = `true`)
+- Live Web App (`https://stellar-judas.vercel.app`) -> Interactive Betrayal Arena, Mainnet Multisig X-Ray, **9/9 Live On-Chain Attack Lab**, and BN254 Solvency Auditor
